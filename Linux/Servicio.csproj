@@ -3,6 +3,9 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <RollForward>Major</RollForward>
+    <PathMap>$(MSBuildProjectDirectory)/..=/src</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <Version Condition="'$(MIRADOR_VERSION)' != ''">$(MIRADOR_VERSION)</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Canal.cs;../Chat.cs;../Proveedores.cs;../Emotes.cs;../Obs.cs;../Sondeo.cs;../Twitch.cs" />

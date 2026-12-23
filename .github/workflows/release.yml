@@ -1,0 +1,64 @@
+name: Mirador
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*', '[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirador-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.server_url == 'https://github.com' && github.repository == 'Gente-del-Condado/mirador' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Compilar y verificar Windows y Linux
+        run: |
+          python3 ci/test_publish.py
+          tag="0.0.0-ci.$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          python3 ci/build.py "$tag" release
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: Mirador
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: Mirador
+          path: release/
+      - name: Comprobar conexiones y publicar solo las etiquetas
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            python3 ci/publish.py "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" release
+          else
+            python3 ci/publish.py --check
+          fi

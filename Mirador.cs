@@ -118,7 +118,7 @@ partial class Mirador : Form {
             RegisterHotKey(Handle,1,0x4003,(uint)Keys.F9);
             AtajosPerfiles();
             RegisterHotKey(Handle,2,0x4003,(uint)Keys.F10);
-            capas.Tick+=(s,e)=>RevisarCapas();capas.Start();
+            capas.Tick+=(sender,args)=>RevisarCapas();capas.Start();
             IniciarObs();ArrancarChat();
             if(canal=="") Configurar(); else Actualizar();
         };

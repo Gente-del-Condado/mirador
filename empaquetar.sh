@@ -4,7 +4,8 @@ exe=$(realpath "${1:?Indica la ruta de Mirador.exe para Windows}")
 test -r "$exe"
 cd "$(dirname "$0")"
 ./Linux/compilar.sh
-version=1.9
+version=${MIRADOR_VERSION:-1.9}
+case "$version" in ""|*[!0-9A-Za-z.-]*) echo "Versión no válida" >&2; exit 1;; esac
 linux=Mirador-$version-Linux
 win=Mirador-$version-Windows
 mkdir -p dist
@@ -20,5 +21,16 @@ cd "$(dirname "$0")" || exit 1
 exec ./Linux/Mirador "$@"
 LAUNCH
 chmod +x "$stage/$linux/Mirador" "$stage/$linux/Linux/Mirador"
-(cd "$stage" && tar czf "$linux.tar.gz" "$linux" && zip -qr "$win.zip" "$win" && sha256sum "$linux.tar.gz" "$win.zip" > SHA256SUMS)
+(
+    cd "$stage"
+    if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
+        export TZ=UTC
+        find "$linux" "$win" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
+        tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$linux.tar.gz" "$linux"
+    else
+        tar czf "$linux.tar.gz" "$linux"
+    fi
+    find "$win" -type f | LC_ALL=C sort | zip -qX "$win.zip" -@
+    sha256sum "$linux.tar.gz" "$win.zip" > SHA256SUMS
+)
 cp "$stage/$linux.tar.gz" "$stage/$win.zip" "$stage/SHA256SUMS" dist/
