@@ -1,6 +1,6 @@
 """Simula la publicación en los dos servidores, sin escribir en la red."""
 import unittest
-from publish import Repo, publish, version, GITHUB, FORGEJO, sha256
+from publish import Repo, publish, test_upload as check_upload, version, GITHUB, FORGEJO, sha256
 
 TAG, COMMIT = "v1.10.1-rc.2", "d"*40
 FILES = {"Windows.zip":b"MZ", "Linux.tar.gz":b"linux", "SHA256SUMS":b"test"}
@@ -39,6 +39,11 @@ class Sim(Repo):
             self.assets[name] = dict(name=name, size=len(data), digest="sha256:"+sha256(data).hexdigest())
             return self.assets[name]
         assert path == "/releases/1"
+        if method == "DELETE":
+            assert self.release["draft"]
+            self.release = None
+            self.assets.clear()
+            return None
         if method == "PATCH":
             assert self.assets.keys() == FILES.keys()
             self.release.update(data)
@@ -51,6 +56,15 @@ class Tests(unittest.TestCase):
 
     def deploy(self):
         publish([self.f,self.g], TAG, COMMIT, FILES)
+
+    def test_drafts(self):
+        check_upload([self.f, self.g], COMMIT, FILES)
+        self.assertIsNone(self.f.release)
+        self.assertIsNone(self.g.release)
+        self.g.fail = True
+        with self.assertRaisesRegex(RuntimeError, "interrupción"):
+            check_upload([self.g], COMMIT, FILES)
+        self.assertIsNone(self.g.release)
 
     def test_retry(self):
         self.g.fail = True

@@ -61,4 +61,7 @@ jobs:
             python3 ci/publish.py "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" release
           else
             python3 ci/publish.py --check
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              python3 ci/publish.py --test-upload "0.0.0-ci.$GITHUB_RUN_NUMBER" "$(git rev-parse HEAD)" release
+            fi
           fi

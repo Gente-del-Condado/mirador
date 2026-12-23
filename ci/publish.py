@@ -40,7 +40,7 @@ class Repo:
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with self.http.open(req, timeout=60) as response:
-                return json.load(response)
+                return None if response.status == 204 else json.load(response)
         except urllib.error.HTTPError as e:
             if e.code == 404 and path.startswith("/releases/tags/"):
                 return None
@@ -107,6 +107,33 @@ def packages(folder, ver):
     return files
 
 
+def test_upload(repos, commit, files):
+    """Prueba manual de escritura sin crear etiquetas ni publicar versiones."""
+    tag = "mirador-test-" + secrets.token_hex(16)
+    for repo in repos:
+        if repo.find(tag):
+            raise RuntimeError("El nombre de prueba ya existe")
+        draft = repo.call("/releases", dict(tag_name=tag, target_commitish=commit,
+                          name=tag, body=tag, draft=True, prerelease=True))
+        path = f"/releases/{draft['id']}"
+        try:
+            if not draft["draft"] or draft["tag_name"] != tag:
+                raise RuntimeError("Borrador inesperado")
+            for name, data in files.items():
+                repo.attach(draft["id"], name, data)
+            repo.verify(draft, files)
+            print("Tres adjuntos verificados en", repo.base)
+        finally:
+            current = repo.call(path)
+            if current["draft"] and current["tag_name"] == tag and current["name"] == tag:
+                repo.call(path, method="DELETE")
+            else:
+                raise RuntimeError("El borrador cambió durante la prueba. Se conserva.")
+        if repo.find(tag):
+            raise RuntimeError("El borrador temporal sigue presente")
+        print("Borrador temporal retirado de", repo.base)
+
+
 def publish(repos, tag, commit, files):
     ver = version(tag)
     marker = f"<!-- mirador-ci {commit} {sha256(files['SHA256SUMS']).hexdigest()} -->"
@@ -154,10 +181,15 @@ if __name__ == "__main__":
     repos = [Repo(FORGEJO, os.environ.get("FORGEJO_TOKEN")), Repo(GITHUB, os.environ.get("GITHUB_TOKEN"))]
     if sys.argv[1:] == ["--check"]:
         for repo in repos:
-            if not repo.call("")["permissions"]["push"]:
+            # GITHUB_TOKEN es de instalación. permissions.push describe permisos
+            # de usuario y no refleja el permiso contents: write del trabajo.
+            if not repo.github and not repo.call("")["permissions"]["push"]:
                 raise RuntimeError("Sin autorización de escritura en "+repo.base)
             repo.call("/releases?page=1")
             print("Acceso verificado sin publicar", repo.base)
+    elif sys.argv[1] == "--test-upload":
+        tag, commit, folder = sys.argv[2:]
+        test_upload(repos, commit, packages(Path(folder), version(tag)))
     else:
         tag, commit, folder = sys.argv[1:]
         publish(repos, tag, commit, packages(Path(folder), version(tag)))
