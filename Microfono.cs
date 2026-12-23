@@ -38,7 +38,7 @@ partial class Mirador {
     }
     void ConfigurarObs(){
         if(ajustesObs!=null){ajustesObs.Activate();return;}
-        var f=ajustesObs=new Form{Text="Mirador 1.6.1   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
+        var f=ajustesObs=new Form{Text="Mirador 1.7   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(460,430),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
@@ -79,11 +79,11 @@ partial class Mirador {
                 if(clave.Text=="")cfg.DeleteValue("ObsClave",false);
                 else cfg.SetValue("ObsClave",ProtectedData.Protect(Encoding.UTF8.GetBytes(clave.Text),null,DataProtectionScope.CurrentUser));
                 cfg.SetValue("ObsPuerto",(int)puerto.Value);
-                cfg.SetValue("ObsFuente",(string)lista.SelectedItem);
+                cfg.SetValue("ObsFuente",(string)lista.SelectedItem);GuardarPerfil();
                 IniciarObs();f.Close();
             }catch(Exception){info.Text="No se pudo guardar la configuración de OBS.";}
         };
-        quitar.Click+=(s,e)=>{cfg.DeleteValue("ObsFuente",false);cfg.DeleteValue("ObsClave",false);IniciarObs();f.Close();};
+        quitar.Click+=(s,e)=>{cfg.DeleteValue("ObsFuente",false);GuardarPerfil();IniciarObs();f.Close();};
         f.FormClosed+=(s,e)=>{cancelar.Cancel();ajustesObs=null;};
         f.AutoScaleDimensions=new SizeF(96,96);f.AutoScaleMode=AutoScaleMode.Dpi;
         f.Show();

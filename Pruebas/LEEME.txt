@@ -1,4 +1,4 @@
-Pruebas de Mirador 1.5
+Pruebas de Mirador 1.7
 
 Se han ejecutado en Linux las pruebas de Twitch con respuestas simuladas
 (Pruebas.cs), la temporización de consultas (Cadencia.cs), la conexión IRC
@@ -22,9 +22,13 @@ comprobó el rechazo de una contraseña errónea y la secuencia sin silenciar,
 silenciado, sin silenciar y fuente no disponible. El programa de usuario
 solo realiza las solicitudes GetInputList y GetInputMute.
 
-Las comprobaciones de dibujo de Windows se realizaron con Wine, no en
-una sesión de Windows 11. No se probaron credenciales personales.
+Consulta PRUEBAS.md para distinguir los ensayos en Wine y Windows 11.
 
 En 1.6 se añadió esta prueba de arrastre, rueda, tamaño, guardado y bloqueo
 para Qt. Ejecútala desde la raíz con un perfil temporal.
 XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=xcb PYTHONPATH=$PWD/Linux python3 Pruebas/gestos.py
+
+Comprueba la selección de perfiles con una configuración temporal.
+XDG_CONFIG_HOME=$(mktemp -d) PYTHONPATH=$PWD/Linux python3 Pruebas/probar_perfiles.py
+Para incluir el registro de teclas, usa MIRADOR_TEST_KDE=1 exclusivamente
+en una sesión de prueba con KGlobalAccel y bus de sesión aislados.

@@ -1,4 +1,22 @@
-MIRADOR  |  Windows y Linux 1.6.1
+MIRADOR  |  Windows y Linux 1.7
+
+PERFILES POR JUEGO
+Usa el menú Perfiles del icono violeta o el selector de Linux. El perfil 1
+parte de tu configuración anterior. Al entrar por primera vez en otro
+perfil se copia el actual. Ponle el nombre del juego, ajusta las ventanas
+y guarda. Mirador recuerda el último perfil al volver a abrirlo.
+
+Cada perfil guarda la posición de ambas ventanas, color del contador,
+tamaños de letra, ancho, alto, fondo, duración y visibilidad del chat,
+intervalo del contador y fuente de OBS. El canal, la sesión de Twitch,
+el puerto y la contraseña de OBS se comparten. Quitar el indicador en un
+perfil conserva la contraseña para los demás.
+
+Con los ajustes cerrados, usa Ctrl + Mayús + 1 a 5 (fila de números).
+Windows activa las teclas disponibles al arrancar. En Linux con KDE,
+marca Atajos globales de KDE en Diagnóstico. Requiere dbus-python.
+En otros escritorios asigna un atajo global al lanzador con su ruta
+completa y el argumento --perfil 2 para abrir el segundo perfil.
 
 MOVER Y CAMBIAR EL TAMAÑO
 En Windows, Ctrl + Alt + F9 abre los ajustes del contador y Ctrl + Alt + F10

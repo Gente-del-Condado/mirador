@@ -101,6 +101,7 @@ partial class Mirador : Form {
         pixels=Math.Max(18,Math.Min(96,(int)cfg.GetValue("Tamano",36)));
         tinta=Color.FromArgb((int)cfg.GetValue("Color",Color.White.ToArgb()));
         var menu=new ContextMenuStrip();
+        MenuPerfiles(menu);
         menu.Items.Add("Chat de Twitch…",null,(s,e)=>AjustarChat());
         menu.Items.Add("Micrófono de OBS…",null,(s,e)=>ConfigurarObs());
         menu.Items.Add("Conectar Twitch…",null,(s,e)=>Conectar());
@@ -111,16 +112,17 @@ partial class Mirador : Form {
         menu.Items.Add("Restablecer posición",null,(s,e)=>{Location=new Point(32,72);Guardar();});
         menu.Items.Add("Salir",null,(s,e)=>Close());
         tray.ContextMenuStrip=menu; tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        tray.Text="Mirador"; tray.DoubleClick+=(s,e)=>Configurar(); tray.Visible=true;
+        tray.DoubleClick+=(s,e)=>Configurar(); tray.Visible=true;
         Shown+=(s,e)=>{
             SetWindowDisplayAffinity(Handle,0x11);
             RegisterHotKey(Handle,1,0x4003,(uint)Keys.F9);
+            AtajosPerfiles();
             RegisterHotKey(Handle,2,0x4003,(uint)Keys.F10);
             capas.Tick+=(s,e)=>RevisarCapas();capas.Start();
             IniciarObs();ArrancarChat();
             if(canal=="") Configurar(); else Actualizar();
         };
-        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();capas.Dispose();UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
+        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();capas.Dispose();for(int i=1;i<=TotalPerfiles;i++)UnregisterHotKey(Handle,10+i);UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
         MouseDown+=(s,e)=>{if(editar && e.Button==MouseButtons.Left){inicio=e.Location;arrastre=true;Capture=true;}};
         MouseMove+=(s,e)=>{if(arrastre && editar)Location=new Point(Left+e.X-inicio.X,Top+e.Y-inicio.Y);};
         MouseUp+=(s,e)=>{arrastre=false;Capture=false;};
@@ -128,6 +130,7 @@ partial class Mirador : Form {
     }
     protected override void WndProc(ref Message m) {
         if(m.Msg==0x312){
+            int id=m.WParam.ToInt32();if(id>=11 && id<=10+TotalPerfiles){CambiarPerfil(id-10);return;}
             bool esChat=m.WParam.ToInt32()==2;
             Form dialogo=esChat?ajustesChat:ajustes;
             if(dialogo!=null && dialogo.AcceptButton!=null)dialogo.AcceptButton.PerformClick();
@@ -142,7 +145,7 @@ partial class Mirador : Form {
     int consultas;
     void Diagnostico(){
         if(panel!=null){panel.Activate();return;}
-        var f=panel=new Form{Text="Mirador 1.6.1 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
+        var f=panel=new Form{Text="Mirador 1.7 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(490,524),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
         var resumen=new Label{Dock=DockStyle.Fill,Padding=new Padding(18),AutoEllipsis=true};
@@ -190,12 +193,12 @@ partial class Mirador : Form {
     }
     void Guardar(){
         cfg.SetValue("X",Left);cfg.SetValue("Y",Top);cfg.SetValue("Canal",canal);
-        cfg.SetValue("Tamano",pixels);cfg.SetValue("Color",tinta.ToArgb());
+        cfg.SetValue("Tamano",pixels);cfg.SetValue("Color",tinta.ToArgb());GuardarPerfil();
     }
     void Configurar() {
         if(ajustes!=null){ajustes.Activate();return;}
         editar=true; UpdateStyles(); Cursor=Cursors.SizeAll; Pintar();
-        var f=ajustes=new Form{Text="Mirador 1.6.1   ·   Twitch",Font=new Font("Segoe UI",10),
+        var f=ajustes=new Form{Text="Mirador 1.7   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(400,392),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};

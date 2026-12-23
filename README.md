@@ -21,6 +21,14 @@ En OBS activa el servidor WebSocket 5 y busca la fuente desde Mirador. La conexi
 
 Consulta [LEEME.txt](LEEME.txt) para conectar la API oficial de Twitch, configurar OBS y entender las fuentes de respaldo.
 
+## Perfiles por juego
+
+Elige **Perfiles** en el icono de la bandeja o usa el selector de Linux. Renombra el primer perfil, coloca las ventanas y guarda. Al seleccionar un perfil nuevo se copia el actual. Ajusta la copia para otro juego. Puedes conservar cinco distribuciones y Mirador abre la última que usaste.
+
+Cada perfil incluye las posiciones, el color del contador, los tamaños de letra, la fuente de OBS, el intervalo de actualización y los ajustes del chat. El canal y las credenciales se comparten en el mismo equipo.
+
+Con las ventanas bloqueadas, usa **Ctrl + Mayús + 1** hasta **Ctrl + Mayús + 5**. En KDE activa los atajos desde Diagnóstico con `dbus-python` instalado. En otros escritorios de Linux asigna tus combinaciones al comando `/ruta/a/Mirador --perfil 1` cambiando el número. En Windows, el menú indica si otro programa ocupa un atajo.
+
 ## Compilar
 
 ### Windows
@@ -40,6 +48,6 @@ Para ejecutar el paquete ya compilado basta con el runtime .NET 8 o posterior y 
 
 ## Pruebas
 
-[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.6.1](PRUEBAS.md)
+[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.7](PRUEBAS.md)
 
 Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas tus credenciales, tu configuración personal ni los códigos de autorización de Twitch.

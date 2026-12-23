@@ -174,11 +174,13 @@ class Overlay(QWidget):
                         p.setPen(QPen(color,width,Qt.SolidLine,Qt.RoundCap));p.drawLine(2,4,24,26)
         p.end()
 
-class Mirador(QWidget):
+from perfiles import Perfiles
+
+class Mirador(QWidget, Perfiles):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 1.6.1")
+        self.setWindowTitle("Mirador 1.7")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -236,7 +238,7 @@ class Mirador(QWidget):
         for s in (self.px,self.widthchat,self.heightchat,self.fontpx,self.bg):s.valueChanged.connect(self.layout_windows)
         if self.layerFactory and len(app.screens())>1:
             for form,overlay in ((f,self.counter),(c,self.chat)):
-                monitors=QComboBox()
+                monitors=overlay.monitors=QComboBox()
                 for screen in app.screens():monitors.addItem(screen.name(),screen.name())
                 monitors.setCurrentText(overlay.windowHandle().screen().name())
                 monitors.currentTextChanged.connect(lambda name,w=overlay:self.monitor(w,name))
@@ -246,6 +248,7 @@ class Mirador(QWidget):
         self.tray=QSystemTrayIcon(self.windowIcon(),self)
         menu=QMenu(self)
         menu.addAction("Configurar y mover",self.edit)
+        self.init_profiles(v,menu,d)
         menu.addAction("Salir",app.quit)
         self.tray.setContextMenu(menu);self.tray.setToolTip("Mirador")
         self.tray.activated.connect(lambda reason:self.edit() if reason==QSystemTrayIcon.Trigger else None);self.tray.show()
@@ -260,6 +263,7 @@ class Mirador(QWidget):
         self.proc.start(motor() or "dotnet",[str(Path(__file__).with_name("Servicio.dll"))])
         self.session=secret("twitch") if self.cfg.value("sesion")=="1" else ""
         if self.cfg.value("clave")=="1":self.password.setText(secret("obs"))
+        self.saved_pwd=self.password.text()
         self.send(op="inicio",sesion=self.session)
         self.auth.setText("Sesión guardada" if self.session else "Sin sesión · respaldo DecAPI / IVR")
         self.layout_windows()
@@ -327,10 +331,12 @@ class Mirador(QWidget):
         settings=dict(params,px=self.px.value(),color=self.color.name(),cliente=self.client.text(),pos=self.counter.pos(),
             poschat=self.chat.pos(),ancho=self.chat.width(),alto=self.chat.height(),letra=self.fontpx.value(),tiempo=self.seconds.value(),fondo=self.bg.value())
         for k,v in settings.items():self.cfg.setValue(k,v)
-        pwd=self.password.text() if params["fuente"] else ""
+        self.save_profile(settings)
+        pwd=self.password.text()
         if self.active_settings!=(params,pwd):
             self.active_settings=(params,pwd)
-            if pwd or self.cfg.value("clave")=="1":
+            if pwd!=getattr(self,"saved_pwd",""):
+                self.saved_pwd=pwd
                 saved=secret("obs",pwd)
                 self.cfg.setValue("clave","1" if saved and pwd else "0")
                 if pwd and not saved:self.tray.showMessage("Mirador","Contraseña de OBS solo en memoria.")
@@ -342,6 +348,7 @@ class Mirador(QWidget):
         self.counter.mode(False);self.chat.mode(False);self.raise_layers()
         self.status.setText("Arrastra para mover. Usa la rueda para la letra y la esquina inferior derecha para ajustar el chat.")
         self.hide()
+        return True
     def expire(self):
         n=self.seconds.value()
         if n and self.messages and time.monotonic()-self.messages[0]["t"]>n:
@@ -381,28 +388,37 @@ class Mirador(QWidget):
 if __name__=="__main__":
     app=QApplication(sys.argv);app.setQuitOnLastWindowClosed(False)
     from PySide6.QtNetwork import QLocalServer,QLocalSocket
+    command=b"chat" if "--chat" in sys.argv else b"editar"
+    if "--perfil" in sys.argv:
+        arg=sys.argv[sys.argv.index("--perfil")+1:][:1]
+        if not arg or arg[0] not in ("1","2","3","4","5"):sys.exit("Usa --perfil 1 a 5")
+        command=arg[0].encode()
     path=QStandardPaths.writableLocation(QStandardPaths.RuntimeLocation)+"/mirador"
     lock=QLockFile(path+".lock")
     if not lock.tryLock(0):
         client=QLocalSocket()
         client.connectToServer(path)
         if not client.waitForConnected(1500):sys.exit("Mirador ya está abierto.")
-        client.write(b"chat" if "--chat" in sys.argv else b"editar")
+        client.write(command)
         client.waitForBytesWritten(1000)
         client.disconnectFromServer()
         sys.exit(0)
     if not motor():QMessageBox.warning(None,"Mirador","Falta el runtime de .NET 8 o posterior.");sys.exit(1)
     if not Path(__file__).with_name("Servicio.dll").is_file():sys.exit("Compila el motor de Linux antes de abrir Mirador.")
     w=Mirador()
-    if "--chat" in sys.argv:w.tabs.setCurrentIndex(2);w.edit()
+    if len(command)==1:w.switch(int(command))
+    elif "--chat" in sys.argv:w.tabs.setCurrentIndex(2);w.edit()
     server=QLocalServer()
     server.setSocketOptions(QLocalServer.UserAccessOption)
     QLocalServer.removeServer(path)
     def recibir():
         c=server.nextPendingConnection()
         def comando():
-            w.tabs.setCurrentIndex(2 if bytes(c.readAll())==b"chat" else 0)
-            w.edit()
+            cmd=bytes(c.readAll())
+            if len(cmd)==1 and cmd in b"12345":w.switch(int(cmd))
+            elif cmd in (b"chat",b"editar"):
+                w.tabs.setCurrentIndex(2 if cmd==b"chat" else 0)
+                w.edit()
             c.disconnectFromServer()
         c.readyRead.connect(comando)
         c.disconnected.connect(c.deleteLater)

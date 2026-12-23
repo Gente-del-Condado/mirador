@@ -71,7 +71,7 @@ partial class Mirador {
             if(guardar){
                 cfg.SetValue("Chat",activo.Checked?1:0);
                 for(int i=0;i<5;i++)cfg.SetValue(claves[i],(int)campos[i].Value);
-                cfg.SetValue("ChatX",vista.Left);cfg.SetValue("ChatY",vista.Top);
+                cfg.SetValue("ChatX",vista.Left);cfg.SetValue("ChatY",vista.Top);GuardarPerfil();
             }else{
                 vista.Location=original;vista.Size=new Size(valores[0],valores[1]);vista.letra=valores[2];vista.segundos=valores[3];vista.fondo=valores[4];
             }
@@ -97,13 +97,17 @@ partial class Mirador {
             get{var p=base.CreateParams;p.ExStyle|=0x80000|0x80|0x08000000|(editar?0:0x20);return p;}
         }
         protected override bool ShowWithoutActivation{get{return true;}}
+        public void LeerPerfil(Microsoft.Win32.RegistryKey cfg){
+            Location=new Point((int)cfg.GetValue("ChatX",32),(int)cfg.GetValue("ChatY",158));
+            Size=new Size((int)cfg.GetValue("ChatW",420),(int)cfg.GetValue("ChatH",310));
+            letra=(int)cfg.GetValue("ChatPx",21);segundos=(int)cfg.GetValue("ChatTiempo",60);fondo=(int)cfg.GetValue("ChatFondo",0);
+            sucio=true;
+        }
         public PantallaChat(Mirador m){
             var cfg=m.cfg;
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
             AutoScaleMode=AutoScaleMode.None;
-            Location=new Point((int)cfg.GetValue("ChatX",32),(int)cfg.GetValue("ChatY",158));
-            Size=new Size((int)cfg.GetValue("ChatW",420),(int)cfg.GetValue("ChatH",310));
-            letra=(int)cfg.GetValue("ChatPx",21);segundos=(int)cfg.GetValue("ChatTiempo",60);fondo=(int)cfg.GetValue("ChatFondo",0);
+            LeerPerfil(cfg);
             Shown+=(s,e)=>{SetWindowDisplayAffinity(Handle,0x11);timer.Start();};
             MouseDown+=(s,e)=>{
                 if(!editar || e.Button!=MouseButtons.Left)return;
