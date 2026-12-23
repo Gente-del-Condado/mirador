@@ -1,0 +1,53 @@
+Mirador 1.9 | Windows | 23/12/2026 21:04:37 | {Width=1920, Height=1080}
+OK Catálogo SteerR 7gif:01FHPDFPMG000DWASEV07BSCYM
+OK Catálogo SourPls bttv:566ca38765dbbdab32ec0560
+OK Catálogo majSKATE ffzgif:781798
+OK Catálogo ZrehplaR ffz:9
+OK SteerR fotogramas diferentes 18
+OK SourPls fotogramas diferentes 22
+OK majSKATE fotogramas diferentes 16
+OK ZrehplaR fotogramas diferentes 1
+OK Twitch fotogramas diferentes 18
+OK Contador desbloqueado
+Puntero {X=44,Y=84} esperado {X=44,Y=84} / eventos 1/13/1
+OK Mover contador y micro sin mover el chat {X=97,Y=113}
+OK Rueda del contador 37
+OK Chat desbloqueado
+Puntero {X=47,Y=170} esperado {X=47,Y=170} / eventos 1/13/1
+OK Mover chat de forma independiente {X=83,Y=233}
+Puntero {X=405,Y=415} esperado {X=405,Y=415} / eventos 1/12/1
+OK Redimensionar por la esquina {Width=373, Height=225}
+OK Rueda del chat 22
+OK Persistencia al bloquear ambas ventanas
+OK Paso de clics activado
+TOPMOST juego, contador y chat: 0/8/8
+Ronda 1 juego sin bordes: encima 20 / 20 con foco de 20
+OK Duplicados rechazados
+OK Atajo ocupado rechazado
+OK Persistencia de los cinco atajos personalizados
+Tecla 1 Ctrl + Mayús + 6
+Tecla 2 Ctrl + Mayús + 7
+Tecla 3 Ctrl + Mayús + 8
+Tecla 4 Ctrl + Mayús + 9
+Tecla 5 Ctrl + Mayús + 0
+OK Ctrl+Shift+7 perfil=2 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+8 perfil=3 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+9 perfil=4 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+0 perfil=5 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+6 perfil=1 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+0 perfil=5 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+9 perfil=4 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+8 perfil=3 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+7 perfil=2 geometria/color/letra=True foco=True encima=True paso=True
+OK Ctrl+Shift+6 perfil=1 geometria/color/letra=True foco=True encima=True paso=True
+OK Cambios en partida 10/10. Desactivaciones 0
+TOPMOST juego, contador y chat: 8/8/8
+Ronda 2 juego TOPMOST: encima 20 / 20 con foco de 20
+TOPMOST juego, contador y chat: 0/8/8
+Ronda 3 juego sin bordes: encima 20 / 20 con foco de 20
+OK Orden de ventanas, ambas encima del juego 60/60
+OK Windows dirige el puntero al juego bajo ambas capas 60/60
+OK Microfono junto al contador en ambos estados (OBS simulado)
+Consultas 6 | 270 a las 21:05:06 | chat Conectado
+OK Carga PNG de emote e insignia de Twitch
+FIN. Ya puedes cerrar esta ventana.

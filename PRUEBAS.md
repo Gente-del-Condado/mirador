@@ -1,5 +1,9 @@
 # Pruebas de Mirador 1.9
 
+## Windows 11 en VM por RDP
+
+El comprobador cargó el ejecutable de distribución en un registro temporal. Se consultaron los catálogos y se mostraron cuatro GIF en el mismo mensaje de prueba. En 22 muestras de los fotogramas activos hubo 18 imágenes diferentes de Twitch, 18 de 7TV, 22 de BTTV y 16 de FFZ. El control estático de FFZ produjo una sola imagen. El minijuego sin bordes conservó el foco en diez cambios de perfil y las ventanas permanecieron encima en las 60 comprobaciones. Se verificaron los movimientos, el redimensionamiento y el micrófono con un simulador de OBS. El informe está en `Pruebas/Informe-1.9-VM.txt`. El SHA-256 de Mirador.exe es `f9db4883e40603d680f2e7c83b0a761cc3a90e15be1ad523a002db5e6aa3012d`.
+
 ## Emotes en Linux
 
 La prueba visual compara 16 capturas de la ventana del chat para cada proveedor con imágenes descargadas de sus CDN. Los valores indican cuántas capturas distintas se observaron. No son fotogramas por segundo.
