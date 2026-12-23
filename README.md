@@ -17,6 +17,8 @@ En **Windows** cierra las versiones anteriores y abre `Mirador.exe`. En **Linux*
 
 En Wayland puedes elegir el monitor del chat y del contador por separado. El micrófono acompaña al contador. Verde indica que la fuente está sin silenciar en OBS, rojo indica silencio y gris indica que falta información. El indicador no comprueba el interruptor físico del micrófono.
 
+Junto al micrófono, REC en rojo indica grabación y LIVE en verde indica emisión desde OBS. Pueden encenderse a la vez. Gris indica inactividad y un signo de interrogación indica que falta información. PAUSA en amarillo indica una grabación pausada. Los puntos suspensivos en amarillo indican una transición o reconexión. LIVE refleja la salida de OBS y no confirma que Twitch esté recibiendo el vídeo.
+
 En OBS activa el servidor WebSocket 5 y busca la fuente desde Mirador. La conexión es local y de solo lectura. Para evitar que los espectadores vean la superposición, captura el juego o la ventana y comprueba la previsualización. El modo exclusivo de algunos juegos puede ocultar ventanas externas.
 
 Consulta [LEEME.txt](LEEME.txt) para conectar la API oficial de Twitch, configurar OBS y entender las fuentes de respaldo.
@@ -58,17 +60,17 @@ Para ejecutar el paquete ya compilado basta con el runtime .NET 8 o posterior y 
 
 ## Pruebas
 
-[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.9](PRUEBAS.md)
+[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de las pruebas](PRUEBAS.md)
 
 Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas tus credenciales, tu configuración personal ni los códigos de autorización de Twitch.
 
 ## Publicar una versión
 
-Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la siguiente versión ejecuta
+Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la versión 1.11 ejecuta
 
 ```sh
-git tag -a v1.10 -m "Mirador 1.10"
-git push forgejo refs/tags/v1.10
+git tag -a v1.11 -m "Mirador 1.11"
+git push forgejo refs/tags/v1.11
 ```
 
 El espejo de Forgejo envía la etiqueta a GitHub. [GitHub Actions](https://github.com/Gente-del-Condado/mirador/actions/workflows/release.yml) usa ese commit para compilar ambos paquetes y ejecutar las pruebas. Acepta versiones como `v1.10`, `2.0.1` y `v2.0.1-rc.1`. Las versiones con sufijo se marcan como preliminares. La versión de la interfaz y de los paquetes se toma de la etiqueta.

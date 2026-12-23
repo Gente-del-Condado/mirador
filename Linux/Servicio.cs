@@ -55,7 +55,7 @@ class Servicio {
             (hora,r)=>{if(!ct.IsCancellationRequested)Emitir(new{op="vista",valor=r.Item1,detalle=r.Item2});});
         _=Task.Run(async()=>{while(!ct.IsCancellationRequested){await Task.Delay(60000,ct);await twitch.Mantener();}},ct);
         if(a["fuente"]!="")_=Obs.Vigilar(int.Parse(a["puerto"]),a["clave"],a["fuente"],
-            (mute,estado)=>{if(!ct.IsCancellationRequested)Emitir(new{op="obs",mute,estado});},ct);
+            (mute,estado,rec,live)=>{if(!ct.IsCancellationRequested)Emitir(new{op="obs",mute,estado,rec,live});},ct);
         var cache=new CacheChat();
         Action<string,byte[]> mostrar=(id,bytes)=>{
             if(!ct.IsCancellationRequested)Emitir(new{op="imagen",id,bytes});

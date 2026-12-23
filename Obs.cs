@@ -15,7 +15,29 @@ sealed class Obs : IDisposable {
     readonly ClientWebSocket ws=new ClientWebSocket();
     readonly byte[] buffer=new byte[8192];
     int serial;
-    const int Inputs=8;
+    const int Inputs=8, Outputs=64;
+    bool? mute;
+    string rec="unknown",live="unknown";
+    Action<bool?,string,string,string> informar;
+
+    void Notificar(){
+        informar(mute,mute==null?"Fuente no disponible":mute.Value?"Silenciado":"Sin silenciar",rec,live);
+    }
+    static string Salida(XElement datos,bool grabacion){
+        if(datos==null)return "unknown";
+        switch((string)datos.Element("outputState")){
+            case "OBS_WEBSOCKET_OUTPUT_PAUSED":return "paused";
+            case "OBS_WEBSOCKET_OUTPUT_RECONNECTING":return "reconnecting";
+            case "OBS_WEBSOCKET_OUTPUT_STARTING":
+            case "OBS_WEBSOCKET_OUTPUT_STOPPING":return "changing";
+        }
+        if(!grabacion && (bool?)datos.Element("outputReconnecting")==true)return "reconnecting";
+        bool? activa=(bool?)datos.Element("outputActive");
+        if(activa==null)return "unknown";
+        if(!activa.Value)return "off";
+        if(grabacion && (bool?)datos.Element("outputPaused")==true)return "paused";
+        return "on";
+    }
     static string Hash(string s){
         using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(s)));
     }
@@ -60,22 +82,21 @@ sealed class Obs : IDisposable {
                 var secreto=Hash(clave+(string)auth.Element("salt"));
                 extra=",\"authentication\":"+Json(Hash(secreto+(string)auth.Element("challenge")));
             }
-            await Enviar("{\"op\":1,\"d\":{\"rpcVersion\":1,\"eventSubscriptions\":"+(eventos?Inputs:0)+extra+"}}",limite.Token);
+            await Enviar("{\"op\":1,\"d\":{\"rpcVersion\":1,\"eventSubscriptions\":"+(eventos?(Inputs|Outputs):0)+extra+"}}",limite.Token);
             if((int)(await Leer(limite.Token)).Element("op")!=2)throw new IOException();
         }
     }
-    async Task<XElement> Pedir(string nombre,Action<bool?> cambio,CancellationToken ct,Task<XElement> pendiente=null){
+    async Task<XElement> Pedir(string tipo,string nombre,CancellationToken ct,Task<XElement> pendiente=null){
         using(var limite=CancellationTokenSource.CreateLinkedTokenSource(ct)){
             using(var cancelar=limite.Token.Register(ws.Abort)){
             limite.CancelAfter(5000);
             var id=(++serial).ToString();
-            var tipo=nombre==null?"GetInputList":"GetInputMute";
-            string datos=nombre==null?"{}":"{\"inputName\":"+Json(nombre)+"}";
+            string datos=tipo!="GetInputMute"?"{}":"{\"inputName\":"+Json(nombre)+"}";
             await Enviar("{\"op\":6,\"d\":{\"requestType\":\""+tipo+"\",\"requestId\":\""+id+"\",\"requestData\":"+datos+"}}",limite.Token);
             while(true){
                 var msg=await (pendiente??Leer(limite.Token));
                 pendiente=null;
-                if(cambio!=null)Evento(msg,nombre,cambio);
+                if(informar!=null)Evento(msg,nombre);
                 var d=msg.Element("d");
                 if((int)msg.Element("op")!=7 || (string)d.Element("requestId")!=id)continue;
                 return (bool)d.Element("requestStatus").Element("result")?d.Element("responseData"):null;
@@ -83,50 +104,57 @@ sealed class Obs : IDisposable {
             }
         }
     }
-    static void Evento(XElement msg,string nombre,Action<bool?> cambio){
+    void Evento(XElement msg,string nombre){
         if((int)msg.Element("op")!=5)return;
         var d=msg.Element("d");var datos=d.Element("eventData");
         if(datos==null)return;
         string tipo=(string)d.Element("eventType");
-        if(tipo=="InputNameChanged" && (string)datos.Element("oldInputName")==nombre)cambio(null);
-        if((string)datos.Element("inputName")!=nombre)return;
-        if(tipo=="InputMuteStateChanged")cambio((bool?)datos.Element("inputMuted"));
-        if(tipo=="InputRemoved")cambio(null);
+        if(tipo=="RecordStateChanged")rec=Salida(datos,true);
+        else if(tipo=="StreamStateChanged")live=Salida(datos,false);
+        else if(tipo=="InputNameChanged" && (string)datos.Element("oldInputName")==nombre)mute=null;
+        else if((string)datos.Element("inputName")!=nombre)return;
+        else if(tipo=="InputMuteStateChanged")mute=(bool?)datos.Element("inputMuted");
+        else if(tipo=="InputRemoved")mute=null;
+        else return;
+        Notificar();
     }
     public static async Task<List<string>> Fuentes(int puerto,string clave,CancellationToken ct){
         using(var obs=new Obs()){
             await obs.Abrir(puerto,clave,false,ct);
-            var lista=await obs.Pedir(null,null,ct);
+            var lista=await obs.Pedir("GetInputList",null,ct);
             var audio=new List<string>();
             foreach(var input in lista.Element("inputs").Elements()){
                 string nombre=(string)input.Element("inputName");
-                if(nombre!=null && await obs.Pedir(nombre,null,ct)!=null)audio.Add(nombre);
+                if(nombre!=null && await obs.Pedir("GetInputMute",nombre,ct)!=null)audio.Add(nombre);
             }
             return audio;
         }
     }
-    public static async Task Vigilar(int puerto,string clave,string nombre,Action<bool?,string> informar,CancellationToken ct){
-        Action<bool?> cambio=m=>informar(m,m==null?"Fuente no disponible":m.Value?"Silenciado":"Sin silenciar");
+    public static async Task Vigilar(int puerto,string clave,string nombre,Action<bool?,string,string,string> informar,CancellationToken ct){
         while(!ct.IsCancellationRequested){
             try{
                 using(var obs=new Obs()){
                     await obs.Abrir(puerto,clave,true,ct);
+                    obs.informar=informar;
                     Task<XElement> lectura=null;
                     while(!ct.IsCancellationRequested){
-                        var respuesta=await obs.Pedir(nombre,cambio,ct,lectura);
-                        cambio(respuesta==null?null:(bool?)respuesta.Element("inputMuted"));
+                        var respuesta=await obs.Pedir("GetInputMute",nombre,ct,lectura);
+                        obs.mute=respuesta==null?null:(bool?)respuesta.Element("inputMuted");
+                        obs.rec=Salida(await obs.Pedir("GetRecordStatus",nombre,ct),true);
+                        obs.live=Salida(await obs.Pedir("GetStreamStatus",nombre,ct),false);
+                        obs.Notificar();
                         // Mantener una única lectura activa y comprobar periódicamente la conexión.
                         var pausa=Task.Delay(10000,ct);
                         lectura=obs.Leer(ct);
                         while(await Task.WhenAny(pausa,lectura)==lectura){
-                            Evento(await lectura,nombre,cambio);
+                            obs.Evento(await lectura,nombre);
                             lectura=obs.Leer(ct);
                         }
                         ct.ThrowIfCancellationRequested();
                     }
                 }
-            }catch(InvalidDataException ex){informar(null,ex.Message);}
-             catch(Exception){if(!ct.IsCancellationRequested)informar(null,"OBS desconectado. Reintentando…");}
+            }catch(InvalidDataException ex){informar(null,ex.Message,"unknown","unknown");}
+             catch(Exception){if(!ct.IsCancellationRequested)informar(null,"OBS desconectado. Reintentando…","unknown","unknown");}
             await Task.Delay(4000,ct);
         }
     }

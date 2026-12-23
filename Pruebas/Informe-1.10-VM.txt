@@ -1,0 +1,18 @@
+Mirador 1.10 - Windows Microsoft Windows NT 6.2.9200.0 - preparando OBS portable
+Arrancando OBS Studio y RTMP local
+OBS conectado 33.0.3
+Mirador 1.10.0.0
+OK REC=off LIVE=off mute=False ancho=300
+OK REC=off LIVE=off mute=True ancho=300
+OK REC=off LIVE=off mute=False ancho=300
+OK REC=on LIVE=off mute=False ancho=300
+OK REC=paused LIVE=off mute=False ancho=300
+OK REC=on LIVE=off mute=False ancho=300
+OK REC=on LIVE=on mute=False ancho=300
+OK RTMP local bytes 212856
+OK REC=off LIVE=on mute=False ancho=300
+OK grabacion bytes 9309
+OK REC=off LIVE=off mute=False ancho=300
+OK REC=unknown LIVE=unknown mute= ancho=300
+TODO OK
+FIN

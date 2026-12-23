@@ -256,7 +256,7 @@ partial class Mirador : Form {
             path.AddString(texto,font,(int)FontStyle.Bold,pixels,Point.Empty,StringFormat.GenericTypographic);
             var box=path.GetBounds();
             int ancho=(int)Math.Ceiling(box.Width)+20;
-            var size=new Size(ancho+(fuente==""?0:pixels+2),pixels+18);
+            var size=new Size(ancho+(fuente==""?0:5*pixels+2),pixels+18);
             using(var mat=new Matrix()){
                 mat.Translate(10-box.X,(size.Height-box.Height)/2-box.Y);path.Transform(mat);
             }

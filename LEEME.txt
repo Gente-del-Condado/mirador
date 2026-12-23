@@ -83,6 +83,13 @@ y selecciona la que usas como micrófono. Guarda los cambios.
 Solo conecta a OBS WebSocket 5 en el mismo equipo (127.0.0.1).
 La contraseña de Windows se guarda cifrada mediante DPAPI.
 
+Junto al micrófono, REC en rojo indica grabación y LIVE en verde indica
+emisión desde OBS. Pueden encenderse a la vez. Gris indica inactividad y
+un signo de interrogación indica que falta información. PAUSA en amarillo
+indica una grabación pausada. Los puntos suspensivos en amarillo indican
+una transición o reconexión. LIVE refleja la salida de OBS y no confirma
+que Twitch esté recibiendo el vídeo.
+
 Verde indica que OBS no tiene la fuente silenciada. Rojo tachado significa
 silenciada en OBS. Gris significa sin datos o sin conexión. Mirador observa
 el silencio del mezclador. No mide volumen ni detecta el interruptor físico

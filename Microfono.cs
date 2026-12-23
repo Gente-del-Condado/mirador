@@ -11,6 +11,7 @@ partial class Mirador {
     CancellationTokenSource escucha;
     string fuente="",estadoObs="Desactivado";
     bool? silencio;
+    string rec="unknown",live="unknown";
     Form ajustesObs;
     string ClaveObs(){
         var bytes=cfg.GetValue("ObsClave") as byte[];
@@ -21,7 +22,7 @@ partial class Mirador {
     void IniciarObs(){
         if(escucha!=null)escucha.Cancel();
         fuente=(string)cfg.GetValue("ObsFuente","");
-        silencio=null;
+        silencio=null;rec=live="unknown";
         estadoObs=fuente==""?"Desactivado":"Conectando…";
         Pintar();
         if(fuente=="")return;
@@ -30,10 +31,10 @@ partial class Mirador {
         int puerto=(int)cfg.GetValue("ObsPuerto",4455);
         string nombre=fuente,clave=ClaveObs();
         var ui=SynchronizationContext.Current;
-        Task.Run(()=>Obs.Vigilar(puerto,clave,nombre,(mute,estado)=>ui.Post(_=>{
+        Task.Run(()=>Obs.Vigilar(puerto,clave,nombre,(mute,estado,r,l)=>ui.Post(_=>{
             if(ct.IsCancellationRequested || IsDisposed)return;
             estadoObs=estado;
-            if(silencio!=mute){silencio=mute;Pintar();}
+            if(silencio!=mute || rec!=r || live!=l){silencio=mute;rec=r;live=l;Pintar();}
         },null),ct));
     }
     void ConfigurarObs(){
@@ -51,9 +52,9 @@ partial class Mirador {
         var lista=new ComboBox{Left=20,Top=194,Width=420,DropDownStyle=ComboBoxStyle.DropDownList};
         var info=new Label{Left=20,Top=237,Width=420,Height=48,Text=fuente==""?"Conecta con OBS y elige una fuente.":fuente+" · "+estadoObs};
         var guardar=new Button{Text="Guardar fuente",Enabled=false,Left=20,Top=365,Width=215,Height=42,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(108,65,215)};
-        var quitar=new Button{Text="Quitar indicador",Left=248,Top=365,Width=192,Height=42,FlatStyle=FlatStyle.Flat};
+        var quitar=new Button{Text="Quitar indicadores",Left=248,Top=365,Width=192,Height=42,FlatStyle=FlatStyle.Flat};
         f.Controls.AddRange(new Control[]{puerto,clave,listar,lista,info,guardar,quitar});
-        f.Controls.Add(new Label{Text="Verde · Sin silenciar      Rojo · Silenciado\nGris · Sin datos de OBS",Left=20,Top=299,Width=420,Height=54});
+        f.Controls.Add(new Label{Text="Verde · Sin silenciar      Rojo · Silenciado\nREC · Grabación    LIVE · Directo    ? · Sin datos",Left=20,Top=299,Width=420,Height=54});
         var cancelar=new CancellationTokenSource();
         EventHandler limpiar=(s,e)=>{lista.Items.Clear();guardar.Enabled=false;};
         puerto.ValueChanged+=limpiar;clave.TextChanged+=limpiar;
@@ -105,6 +106,28 @@ partial class Mirador {
                 if(silencio==null){g.FillEllipse(Brushes.Black,11,6,4,4);g.FillEllipse(Brushes.Black,11,13,4,4);}
             }
         }
+        EtiquetaObs(g,32,rec,true);
+        EtiquetaObs(g,96,live,false);
         g.Restore(estado);
+    }
+    static void EtiquetaObs(Graphics g,int x,string estado,bool grabacion){
+        string texto=grabacion?"REC":"LIVE";
+        if(estado=="paused")texto="PAUSA";
+        if(estado=="unknown")texto+="?";
+        if(estado=="reconnecting" || estado=="changing")texto+="…";
+        Color color=estado=="on"?(grabacion?Color.FromArgb(255,60,74):Color.FromArgb(43,238,128)):
+            estado=="off" || estado=="unknown"?Color.Silver:Color.FromArgb(255,190,45);
+        using(var path=new GraphicsPath())
+        using(var font=new FontFamily("Segoe UI"))
+        using(var mat=new Matrix())
+        using(var borde=new Pen(Color.Black,3){LineJoin=LineJoin.Round})
+        using(var tinta=new SolidBrush(color)){
+            path.AddString(texto,font,(int)FontStyle.Bold,18,Point.Empty,StringFormat.GenericTypographic);
+            var box=path.GetBounds();
+            float escala=Math.Min(1f,58/box.Width);
+            mat.Translate(x+30,16);mat.Scale(escala,escala);
+            mat.Translate(-box.X-box.Width/2,-box.Y-box.Height/2);path.Transform(mat);
+            g.DrawPath(borde,path);g.FillPath(tinta,path);
+        }
     }
 }

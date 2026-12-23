@@ -221,6 +221,18 @@ class Overlay(QWidget):
                 if m.mute:
                     for color,width in [(QColor("black"),6),(col,3)]:
                         p.setPen(QPen(color,width,Qt.SolidLine,Qt.RoundCap));p.drawLine(2,4,24,26)
+                font.setPixelSize(18)
+                for x,label,state,active in [(32,"REC",m.rec,"#ff3c4a"),(96,"LIVE",m.live,"#2bee80")]:
+                    if state=="paused":label="PAUSA"
+                    if state=="unknown":label+="?"
+                    if state in ("reconnecting","changing"):label+="…"
+                    color=active if state=="on" else "#aeb6c4" if state in ("off","unknown") else "#ffbe2d"
+                    path=QPainterPath();path.addText(0,0,font,label)
+                    box=path.boundingRect();scale=min(1.,58/box.width())
+                    p.save();p.translate(x+30,16);p.scale(scale,scale)
+                    path.translate(-box.center())
+                    p.setBrush(Qt.NoBrush);p.setPen(QPen(QColor("black"),3,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
+                    p.drawPath(path);p.fillPath(path,QColor(color));p.restore()
         p.end()
 
 from perfiles import Perfiles
@@ -233,7 +245,7 @@ class Mirador(QWidget, Perfiles):
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
-        self.images={};self.number="…";self.mute=None;self.messages=[];self.history=[]
+        self.images={};self.number="…";self.mute=None;self.rec=self.live="unknown";self.messages=[];self.history=[]
         self.color=QColor(self.cfg.value("color","#ffffff"))
         self.proc=QProcess(self)
         self.proc.readyReadStandardOutput.connect(self.read)
@@ -264,7 +276,7 @@ class Mirador(QWidget, Perfiles):
         if self.cfg.value("fuente",""):
             self.source.addItem(self.cfg.value("fuente"));self.source.setCurrentIndex(1)
         o.addRow("Fuente",self.source)
-        o.addRow(QLabel("Vacía para ocultar el indicador.\nVerde · Sin silenciar    Rojo · Silenciado\nGris · Sin datos"))
+        o.addRow(QLabel("Vacía para ocultar el indicador.\nVerde · Sin silenciar    Rojo · Silenciado\nREC · Grabación    LIVE · Directo    ? · Sin datos"))
         self.obs=QLabel("Sin conectar");o.addRow(self.obs)
         c=tab("Chat")
         self.showchat=QCheckBox("Mostrar chat de Twitch");self.showchat.setChecked(self.cfg.value("chat","0")=="1");c.addRow(self.showchat)
@@ -333,7 +345,7 @@ class Mirador(QWidget, Perfiles):
         for overlay in (self.chat,self.counter):
             if overlay.isVisible():overlay.raise_()
     def offline(self):
-        self.mute=None;self.number="?"
+        self.mute=None;self.rec=self.live="unknown";self.number="?"
         self.status.setText("Servicio detenido. Reinicia Mirador.")
         self.obs.setText("Sin conexión");self.chatstate.setText("Sin conexión")
         self.counter.update()
@@ -341,11 +353,11 @@ class Mirador(QWidget, Perfiles):
         c=QColorDialog.getColor(self.color,self)
         if c.isValid():self.color=c;self.counter.update()
     def source_change(self):
-        self.mute=None;self.layout_windows()
+        self.mute=None;self.rec=self.live="unknown";self.layout_windows()
     def layout_windows(self):
         f=QFont("Sans Serif");f.setBold(True);f.setPixelSize(self.px.value())
         width=QFontMetrics(f).horizontalAdvance(self.number)+20
-        if self.source.currentText():width+=self.px.value()
+        if self.source.currentText():width+=5*self.px.value()
         self.counter.resize(width,self.px.value()+18)
         self.chat.resize(self.widthchat.value(),self.heightchat.value())
         self.chat.setVisible(self.showchat.isChecked())
@@ -389,7 +401,7 @@ class Mirador(QWidget, Perfiles):
                 saved=secret("obs",pwd)
                 self.cfg.setValue("clave","1" if saved and pwd else "0")
                 if pwd and not saved:self.tray.showMessage("Mirador","Contraseña de OBS solo en memoria.")
-            self.number="…";self.mute=None;self.messages.clear();self.history.clear();self.images.clear()
+            self.number="…";self.mute=None;self.rec=self.live="unknown";self.messages.clear();self.history.clear();self.images.clear()
             self.chatstate.setText("Conectando…" if params["chat"]=="1" else "Desactivado")
             self.obs.setText("Conectando…" if params["fuente"] else "Desactivado")
             self.send(op="activar",clave=pwd,**params)
@@ -410,7 +422,7 @@ class Mirador(QWidget, Perfiles):
                 self.history=([time.strftime("%H:%M:%S")+"    "+self.number]+self.history)[:8]
                 self.log.setText(self.surface_info+"\n"+self.channel.text()+"\n"+r["detalle"]+"\n"+"\n".join(self.history))
             elif op=="obs":
-                self.mute=r["mute"];self.obs.setText(r["estado"]);self.counter.update()
+                self.mute=r["mute"];self.rec=r.get("rec","unknown");self.live=r.get("live","unknown");self.obs.setText(r["estado"]);self.counter.update()
             elif op=="fuentes":
                 self.search.setEnabled(True);current=self.source.currentText()
                 self.source.clear();self.source.addItems([""]+r["lista"])

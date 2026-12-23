@@ -1,3 +1,11 @@
+# Pruebas de Mirador 1.10
+
+## Indicadores de OBS
+
+En Windows 11 por RDP, el comprobador cargó Mirador 1.10 en un registro temporal y leyó los estados del contador con OBS Studio 33.0.3 portátil. Se comprobó el silencio de una fuente de audio de prueba, la grabación, la pausa, la reanudación, la emisión simultánea, la emisión sin grabación, la parada y la pérdida de conexión. El receptor RTMP fue MediaMTX dentro de la VM. OBS envió 212 856 bytes y el archivo de grabación ocupó 9 309 bytes. No se emitió a Twitch. El informe está en `Pruebas/Informe-1.10-VM.txt`.
+
+En Linux se comprobaron 14 estados con un simulador WebSocket, incluida la reconexión. Se revisó el contador de Qt con tamaños de 18, 36 y 96 píxeles.
+
 # Pruebas de Mirador 1.9
 
 ## Windows 11 en VM por RDP
