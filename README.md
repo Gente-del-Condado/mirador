@@ -1,0 +1,45 @@
+# Mirador
+
+Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes nativos estáticos.
+
+## Empezar
+
+En **Windows** cierra las versiones anteriores y abre `Mirador.exe`. En **Linux** descomprime el paquete y ejecuta `./Mirador`. En ambos sistemas escribe el canal y guarda. Abre los ajustes desde el icono violeta de la bandeja del sistema.
+
+| Acción | Windows | Linux |
+| --- | --- | --- |
+| Editar el contador | Ctrl + Alt + F9 | Abre Mirador otra vez |
+| Editar el chat | Ctrl + Alt + F10 | Pestaña Chat o `./Mirador --chat` |
+| Mover una ventana | Arrastra la zona violeta | Arrastra la zona violeta |
+| Ajustar la letra | Rueda del ratón | Rueda del ratón |
+| Redimensionar el chat | Esquina inferior derecha | Esquina inferior derecha |
+| Bloquear y dejar pasar los clics | Repite el atajo o guarda | Guardar y bloquear |
+
+En Wayland puedes elegir el monitor del chat y del contador por separado. El micrófono acompaña al contador. Verde indica que la fuente está sin silenciar en OBS, rojo indica silencio y gris indica que falta información. El indicador no comprueba el interruptor físico del micrófono.
+
+En OBS activa el servidor WebSocket 5 y busca la fuente desde Mirador. La conexión es local y de solo lectura. Para evitar que los espectadores vean la superposición, captura el juego o la ventana y comprueba la previsualización. El modo exclusivo de algunos juegos puede ocultar ventanas externas.
+
+Consulta [LEEME.txt](LEEME.txt) para conectar la API oficial de Twitch, configurar OBS y entender las fuentes de respaldo.
+
+## Compilar
+
+### Windows
+
+Ejecuta `Compilar.cmd` en Windows 11 x64 con .NET Framework 4.8. Se genera `Mirador.exe`. El binario no está firmado.
+
+### Linux
+
+Usa el SDK .NET 8, Python 3 y PySide6. Para la capa nativa de Wayland necesitas un compositor compatible con `zwlr_layer_shell_v1` y el módulo QML `org.kde.layershell` de LayerShellQt. Es preferible usar PySide6 y Qt de la misma distribución. Se puede seleccionar X11 o XWayland mediante `QT_QPA_PLATFORM=xcb` si hay un servidor X disponible. La prioridad sobre juegos depende del compositor.
+
+```sh
+./Linux/compilar.sh
+./Linux/Mirador
+```
+
+Para ejecutar el paquete ya compilado basta con el runtime .NET 8 o posterior y las dependencias gráficas. `secret-tool` es opcional para el almacenamiento de credenciales. Para crear los dos paquetes desde Linux, compila el ejecutable de Windows y usa `./empaquetar.sh /ruta/a/Mirador.exe`.
+
+## Pruebas
+
+[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.6.1](PRUEBAS.md)
+
+Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas tus credenciales, tu configuración personal ni los códigos de autorización de Twitch.

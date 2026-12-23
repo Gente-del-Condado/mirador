@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <StartupObject Condition="'$(StartupObject)' == ''">Pruebas</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Canal.cs;../Chat.cs;../Emotes.cs;../Obs.cs;../Sondeo.cs;../Twitch.cs;../Pruebas.cs" />
+  </ItemGroup>
+</Project>

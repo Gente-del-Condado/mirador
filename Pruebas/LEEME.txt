@@ -1,0 +1,30 @@
+Pruebas de Mirador 1.5
+
+Se han ejecutado en Linux las pruebas de Twitch con respuestas simuladas
+(Pruebas.cs), la temporización de consultas (Cadencia.cs), la conexión IRC
+y el filtrado de eventos de moderación (ChatTest.cs) y la descarga de un
+emote (emoji.cs). ChatTest usa un canal público y puede recibir cero
+mensajes si el canal está inactivo. No publica ningún mensaje.
+
+Para reproducir el simulador local de OBS ejecuta python3 Pruebas/mock.py
+con websockets 15. En otra terminal, desde la raíz del proyecto, ejecuta
+
+XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=xcb PYTHONPATH=$PWD/Linux python3 Pruebas/integrated.py
+
+La prueba utiliza PySide6 y el motor compilado de Linux. Reinicia el
+simulador antes de repetir la prueba o de ejecutar Check.cs.
+Los programas de consola C# se compilan de uno en uno con las fuentes
+compartidas Canal, Chat, Emotes, Obs, Sondeo y Twitch.
+
+También se ha probado la conexión a una instancia de OBS Studio 33.0.3
+con WebSocket 5.7.6, perfil aislado y fuente multimedia temporal. Se
+comprobó el rechazo de una contraseña errónea y la secuencia sin silenciar,
+silenciado, sin silenciar y fuente no disponible. El programa de usuario
+solo realiza las solicitudes GetInputList y GetInputMute.
+
+Las comprobaciones de dibujo de Windows se realizaron con Wine, no en
+una sesión de Windows 11. No se probaron credenciales personales.
+
+En 1.6 se añadió esta prueba de arrastre, rueda, tamaño, guardado y bloqueo
+para Qt. Ejecútala desde la raíz con un perfil temporal.
+XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=xcb PYTHONPATH=$PWD/Linux python3 Pruebas/gestos.py

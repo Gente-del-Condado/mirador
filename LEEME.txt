@@ -1,0 +1,143 @@
+MIRADOR  |  Windows y Linux 1.6.1
+
+MOVER Y CAMBIAR EL TAMAÑO
+En Windows, Ctrl + Alt + F9 abre los ajustes del contador y Ctrl + Alt + F10
+abre los del chat. Repite el atajo para guardar y bloquear la ventana.
+Si el juego utiliza el mismo atajo, puedes abrir los ajustes desde el ojo
+violeta. En Linux usa Configurar y mover en ese mismo menú.
+
+Con los ajustes abiertos puedes arrastrar cada zona violeta por separado.
+Para cambiar el tamaño del chat, arrastra la esquina inferior derecha.
+Usa la rueda encima de cada zona para cambiar la letra. También puedes
+escribir los tamaños en píxeles desde los ajustes. El micrófono se mueve
+y cambia de tamaño junto al contador. Al guardar, las ventanas dejan
+pasar los clics. Si no hay mensajes, el chat bloqueado queda invisible.
+
+Las ventanas se mantienen encima de las aplicaciones normales. Para juegos
+elige el modo ventana sin bordes. La pantalla completa exclusiva y las
+pantallas de seguridad del sistema pueden impedir la superposición.
+
+WINDOWS
+Cierra la versión anterior desde la bandeja del sistema y ejecuta Mirador.exe.
+Tu configuración anterior se mantiene. Usa Ctrl + Alt + F9 o el menú del
+ojo violeta junto al reloj. Configura primero el canal y guárdalo.
+Juega en ventana sin bordes. El ejecutable no está firmado.
+
+LINUX
+Descomprime el paquete y abre Mirador desde la carpeta extraída. Si el
+gestor de archivos pregunta, elige Ejecutar. Puedes usar ./Mirador en
+una terminal. En el repositorio de código el lanzador es ./Linux/Mirador.
+Los requisitos son Python 3 con PySide6 y el runtime .NET 8 o posterior.
+En KDE Wayland, instala el módulo QML org.kde.layershell de LayerShellQt
+para usar la capa superior. El lanzador también admite X11 y XWayland.
+En Diagnóstico puedes consultar el modo de ventana elegido.
+
+Abre Mirador de nuevo o usa el icono violeta para editar las ventanas.
+Para abrir la pestaña Chat usa ./Mirador --chat. Puedes asignar estos
+comandos a los atajos que prefieras desde los ajustes del escritorio.
+Si hay varios monitores en Wayland, usa Pantalla en Twitch y Chat.
+Elige Guardar y bloquear cuando termines. Para cerrar la aplicación pulsa
+Salir. La configuración de Windows y la de Linux son independientes.
+
+Para autorizar Twitch, pega el Client ID público en la pestaña Twitch y
+pulsa Conectar Twitch. El procedimiento de registro se detalla más abajo.
+Mirador utiliza secret-tool si está disponible para guardar la sesión y la
+contraseña de OBS en el llavero del escritorio. Sin llavero, quedan solo
+en memoria. Comprueba qué ve OBS si capturas el escritorio completo.
+
+MICRÓFONO DE OBS
+En OBS, abre Herramientas, ajustes del servidor WebSocket. Habilita
+el servidor y mantén la autenticación activada. Consulta la contraseña
+en Mostrar información de conexión. En Mirador abre Micrófono de OBS,
+introduce el puerto (4455 por defecto) y la contraseña, busca las fuentes
+y selecciona la que usas como micrófono. Guarda los cambios.
+Solo conecta a OBS WebSocket 5 en el mismo equipo (127.0.0.1).
+La contraseña de Windows se guarda cifrada mediante DPAPI.
+
+Verde indica que OBS no tiene la fuente silenciada. Rojo tachado significa
+silenciada en OBS. Gris significa sin datos o sin conexión. Mirador observa
+el silencio del mezclador. No mide volumen ni detecta el interruptor físico
+del micrófono. No altera fuentes, escenas, grabaciones ni emisiones.
+Recibe los cambios por eventos, los verifica cada 10 segundos y vuelve a
+conectar si OBS se reinicia. Si renombras una fuente, selecciónala de nuevo.
+
+CHAT DE TWITCH
+Activa el chat en sus ajustes, mueve la ventana violeta y guarda.
+Puedes cambiar ancho, alto, tamaño del texto, fondo y tiempo en pantalla.
+El valor 0 mantiene los mensajes hasta que se desplacen fuera del área.
+Es de solo lectura y usa el chat público del canal configurado. No envía
+mensajes ni necesita una sesión aparte. Los mensajes se mantienen en
+memoria (máximo 100). Usa emotes nativos estáticos desde la CDN de Twitch.
+No incluye BTTV, FFZ ni 7TV. Cierra Ghost Chat si no quieres dos chats.
+
+CONEXIÓN OFICIAL CON TWITCH EN WINDOWS
+
+Cierra la versión anterior desde el ojo violeta junto al reloj.
+Abre Mirador y elige «Conectar Twitch…» con el botón derecho en el ojo.
+También puedes abrir «Conexión con Twitch…» desde Ctrl + Alt + F9.
+
+1. Pulsa «Abrir consola de Twitch» o visita https://dev.twitch.tv/console/apps
+   Inicia sesión con la autenticación en dos pasos de Twitch habilitada.
+2. Registra una aplicación con un nombre único, por ejemplo MiradorMiCanal.
+   Elige la categoría que corresponda a una herramienta de emisión y el
+   tipo de cliente Public (público). Si se pide URL de redirección, añade
+   https://localhost:3000 y pulsa Add. Mirador usa el código de dispositivo,
+   de modo que no necesita abrir un servidor en ese puerto.
+3. En Administrar (Manage), copia el Client ID, pégalo en Mirador y pulsa
+   Conectar con Twitch. No necesitas generar un secreto de cliente.
+4. Autoriza en Twitch desde el navegador. Si no se abre, entra en
+   https://www.twitch.tv/activate y escribe el código que muestra Mirador.
+   Mantén el asistente abierto. No compartas ese código.
+5. Cierra el asistente cuando confirme la conexión. Comprueba el canal
+   en los ajustes. En Diagnóstico debe aparecer Twitch Helix.
+
+La consulta oficial usa Get Streams y muestra viewer_count. Mirador guarda
+la sesión cifrada con DPAPI para el usuario de Windows actual. La valida
+al arrancar con el canal configurado y periódicamente, y la renueva si
+es posible. Si caduca, vuelve a conectar. «Olvidar sesión» elimina los
+tokens locales. Para revocar el permiso en Twitch usa
+https://www.twitch.tv/settings/connections
+
+CONTADOR EN WINDOWS
+
+Solo necesitas Mirador.exe. Abre una instancia y escribe tu canal o pega
+su enlace. Arrastra el contador violeta mientras están abiertos
+los ajustes. Elige tamaño y color y pulsa Guardar y bloquear.
+Al jugar, el ratón atraviesa el número. Usa ventana sin bordes.
+
+Ctrl + Alt + F9 abre los ajustes. También puedes hacer doble clic en
+el ojo violeta de la bandeja del sistema, junto al reloj. Con clic
+derecho puedes restablecer la posición o salir.
+
+0 significa cero espectadores. La raya indica que no se detecta
+un directo (comprueba la ortografía del canal). El signo ? indica que
+no se han obtenido datos. Pulsa con el botón derecho en el ojo violeta
+y elige Diagnóstico para comprobar el resultado de la última consulta. Los puntos indican que se está consultando.
+
+Sin sesión o si falla Twitch, Mirador consulta DecAPI y después IVR si
+es necesario. Solo se envía el nombre público del canal a esos servicios.
+Cada servicio consultado recibe tu dirección IP. Los tokens de Twitch
+se envían exclusivamente a Twitch.
+
+En «Actualizar cada» puedes elegir
+entre 5 y 3600 segundos (30 por defecto). Al cambiar el canal o el intervalo se inicia
+una consulta. El intervalo se mide entre inicios de consultas y se
+conserva al cerrar Mirador. Si una consulta tarda más, la siguiente
+empieza al terminar la anterior. La consulta funciona en segundo plano
+mientras Mirador esté abierto y el PC esté activo.
+
+Cada dato reemplaza al anterior. Es el número de espectadores simultáneos,
+sin acumular visitas. Twitch y los servicios externos pueden tener retraso.
+Diagnóstico muestra las últimas ocho consultas desde el arranque o el
+último cambio de ajustes. Se actualiza mientras está abierto. «Copiar diagnóstico» copia el canal, las horas, los resultados y la fuente.
+
+El recuento puede tardar en reflejar los cambios. La configuración
+local se guarda en HKEY_CURRENT_USER\Software\MiradorTwitch.
+
+Para que solo lo veas tú, usa Captura de juego en OBS y comprueba la
+vista previa. Mirador solicita que Windows excluya el contador de las
+capturas, pero esto depende del método de captura. Cierra los ajustes
+antes de emitir.
+
+El ejecutable no está firmado. Puedes recompilarlo con Compilar.cmd
+en Windows 11 x64 con .NET Framework 4.8 y los archivos fuente incluidos.

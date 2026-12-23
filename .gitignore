@@ -1,0 +1,20 @@
+# Resultados locales de compilación y distribución
+**/bin/
+**/obj/
+dist/
+*.pdb
+*.exe
+*.dll
+*.deps.json
+*.runtimeconfig.json
+*.zip
+*.tar.gz
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+.env
+.env.*
+*.user
+*.log

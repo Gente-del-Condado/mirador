@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+partial class Mirador {
+    PantallaChat chat;
+    Form ajustesChat;
+    string estadoChat="Desactivado";
+    System.Threading.CancellationTokenSource lector;
+    void ArrancarChat(){
+        if(lector!=null)lector.Cancel();
+        if(chat!=null){chat.Close();chat=null;}
+        estadoChat="Desactivado";
+        if((int)cfg.GetValue("Chat",0)==0||canal=="")return;
+        chat=new PantallaChat(this);chat.Show();
+        var ui=System.Threading.SynchronizationContext.Current;
+        lector=new System.Threading.CancellationTokenSource();
+        var ct=lector.Token;
+        string nombre=canal;
+        System.Threading.Tasks.Task.Run(()=>Chat.Escuchar(nombre,(accion,m)=>ui.Post(_=>{
+            if(ct.IsCancellationRequested||IsDisposed)return;
+            if(m==null)estadoChat=accion;
+            else chat.Recibir(accion,m);
+        },null),ct));
+    }
+    void AjustarChat(){
+        if(ajustesChat!=null){ajustesChat.Activate();return;}
+        var f=ajustesChat=new Form{Text="Chat de Twitch · Mirador",ClientSize=new Size(398,392),
+            Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
+        var activo=new CheckBox{Left=20,Top=16,AutoSize=true,Text="Mostrar el chat de Twitch",Checked=chat!=null};
+        var estado=new Label{Left=20,Top=49,Width=360,Height=27,Text=estadoChat};
+        f.Controls.AddRange(new Control[]{activo,estado});
+        var vista=chat??new PantallaChat(this);
+        vista.Edicion(true);
+        var original=vista.Location;
+        int[] valores={vista.Width,vista.Height,vista.letra,vista.segundos,vista.fondo};
+        string[] nombres={"Ancho en píxeles","Alto en píxeles","Tamaño de letra","Ocultar tras (s) · 0 conserva","Fondo negro (%)"};
+        string[] claves={"ChatW","ChatH","ChatPx","ChatTiempo","ChatFondo"};
+        int[] min={180,90,12,0,0},max={1920,1440,48,3600,100};
+        var campos=new NumericUpDown[5];
+        Action aplicar=()=>{
+            vista.Size=new Size((int)campos[0].Value,(int)campos[1].Value);
+            vista.letra=(int)campos[2].Value;vista.segundos=(int)campos[3].Value;vista.fondo=(int)campos[4].Value;
+            if(activo.Checked)vista.Show();else vista.Hide();
+            vista.sucio=true;
+        };
+        for(int i=0;i<5;i++){
+            int y=81+i*39;
+            f.Controls.Add(new Label{Left=20,Top=y+3,Text=nombres[i],AutoSize=true});
+            campos[i]=new NumericUpDown{Left=273,Top=y,Width=103,Minimum=min[i],Maximum=max[i],Value=valores[i]};
+            campos[i].ValueChanged+=(s,e)=>aplicar();f.Controls.Add(campos[i]);
+        }
+        VincularRueda(f,vista,campos[2]);
+        vista.redimensionar=(w,h)=>{
+            campos[0].Value=Math.Max(min[0],Math.Min(max[0],w));
+            campos[1].Value=Math.Max(min[1],Math.Min(max[1],h));
+        };
+        var ayuda=new Label{Text="Arrastra el chat o su esquina inferior derecha.\nRueda para cambiar la letra. Ctrl + Alt + F10 guarda.",Left=20,Top=278,Width=365,Height=50};
+        var ok=new Button{Text="Guardar chat",Left=20,Top=334,Width=356,Height=40,BackColor=Color.FromArgb(108,65,215),FlatStyle=FlatStyle.Flat};
+        f.Controls.AddRange(new Control[]{ayuda,ok});
+        f.AcceptButton=ok;
+        bool guardar=false;
+        ok.Click+=(s,e)=>{guardar=true;f.Close();};
+        activo.CheckedChanged+=(s,e)=>aplicar();
+        var reloj=new Timer{Interval=500};reloj.Tick+=(s,e)=>estado.Text=estadoChat;reloj.Start();
+        f.FormClosed+=(s,e)=>{
+            reloj.Dispose();vista.redimensionar=null;ajustesChat=null;
+            if(guardar){
+                cfg.SetValue("Chat",activo.Checked?1:0);
+                for(int i=0;i<5;i++)cfg.SetValue(claves[i],(int)campos[i].Value);
+                cfg.SetValue("ChatX",vista.Left);cfg.SetValue("ChatY",vista.Top);
+            }else{
+                vista.Location=original;vista.Size=new Size(valores[0],valores[1]);vista.letra=valores[2];vista.segundos=valores[3];vista.fondo=valores[4];
+            }
+            if(vista!=chat)vista.Close();
+            else{vista.Edicion(false);vista.Show();}
+            if(guardar && activo.Checked!=(chat!=null))ArrancarChat();
+        };
+        f.AutoScaleDimensions=new SizeF(96,96);f.AutoScaleMode=AutoScaleMode.Dpi;
+        aplicar();f.Show();
+    }
+    sealed class PantallaChat:Form {
+        public int letra,segundos,fondo;
+        public bool sucio=true;
+        bool editar;
+        readonly List<Mensaje> mensajes=new List<Mensaje>();
+        readonly Timer timer=new Timer{Interval=100};
+        public Action<int,int> redimensionar;
+        Point inicio;
+        Size dimensiones;
+        bool esquina,arrastrando;
+        bool EnEsquina(Point p){return p.X>=Width-26 && p.Y>=Height-26;}
+        protected override CreateParams CreateParams{
+            get{var p=base.CreateParams;p.ExStyle|=0x80000|0x80|0x08000000|(editar?0:0x20);return p;}
+        }
+        protected override bool ShowWithoutActivation{get{return true;}}
+        public PantallaChat(Mirador m){
+            var cfg=m.cfg;
+            FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
+            AutoScaleMode=AutoScaleMode.None;
+            Location=new Point((int)cfg.GetValue("ChatX",32),(int)cfg.GetValue("ChatY",158));
+            Size=new Size((int)cfg.GetValue("ChatW",420),(int)cfg.GetValue("ChatH",310));
+            letra=(int)cfg.GetValue("ChatPx",21);segundos=(int)cfg.GetValue("ChatTiempo",60);fondo=(int)cfg.GetValue("ChatFondo",0);
+            Shown+=(s,e)=>{SetWindowDisplayAffinity(Handle,0x11);timer.Start();};
+            MouseDown+=(s,e)=>{
+                if(!editar || e.Button!=MouseButtons.Left)return;
+                arrastrando=true;esquina=EnEsquina(e.Location);dimensiones=Size;
+                inicio=e.Location;Capture=true;
+            };
+            MouseMove+=(s,e)=>{
+                if(!editar)return;
+                if(!arrastrando){
+                    Cursor=EnEsquina(e.Location)?Cursors.SizeNWSE:Cursors.SizeAll;return;
+                }
+                var delta=new Point(e.X-inicio.X,e.Y-inicio.Y);
+                if(esquina && redimensionar!=null)redimensionar(dimensiones.Width+delta.X,dimensiones.Height+delta.Y);
+                else Location=new Point(Left+delta.X,Top+delta.Y);
+            };
+            MouseUp+=(s,e)=>{arrastrando=false;Capture=false;sucio=true;};
+            MouseCaptureChanged+=(s,e)=>{if(!Capture)arrastrando=false;};
+            timer.Tick+=(s,e)=>{
+                if(!editar && segundos>0 && mensajes.RemoveAll(x=>(DateTime.UtcNow-x.Hora).TotalSeconds>segundos)>0)sucio=true;
+                if(sucio && Visible)Dibujar();
+            };
+            FormClosed+=(s,e)=>{timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
+        }
+        public void Edicion(bool activa){editar=activa;UpdateStyles();Cursor=activa?Cursors.SizeAll:Cursors.Default;sucio=true;}
+        public void Recibir(string accion,Mensaje m){
+            if(accion=="mensaje"){
+                if(!String.IsNullOrEmpty(m.Id)&&mensajes.Exists(x=>x.Id==m.Id))return;
+                foreach(string id in Emotes.Codigos(m).Values)Descargar(id);
+                mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
+            }else if(accion=="quitar")mensajes.RemoveAll(x=>x.Id==m.Id);
+            else if(accion=="borrar")mensajes.RemoveAll(x=>m.Usuario==""||x.Usuario==m.Usuario);
+            sucio=true;
+        }
+        readonly Dictionary<string,Bitmap> iconos=new Dictionary<string,Bitmap>();
+        async void Descargar(string id){
+            if(iconos.ContainsKey(id)||iconos.Count>=256)return;
+            iconos[id]=null;
+            var bytes=await Emotes.Descargar(id);
+            if(IsDisposed||bytes==null)return;
+            try{
+                using(var memoria=new System.IO.MemoryStream(bytes))
+                using(var imagen=Image.FromStream(memoria))iconos[id]=new Bitmap(imagen);
+                sucio=true;
+            }catch(ArgumentException){}
+        }
+        string Preparar(Mensaje m,string nick,List<CharacterRange> rangos,List<Bitmap> dibujos){
+            if(string.IsNullOrEmpty(m.Emotes))return nick+m.Texto;
+            var codigos=Emotes.Codigos(m);
+            var sb=new System.Text.StringBuilder(nick);
+            bool espacio=false;
+            foreach(string palabra in m.Texto.Split(' ')){
+                if(espacio)sb.Append(" ");
+                espacio=true;
+                string id;Bitmap bmp;
+                if(dibujos.Count<32 && codigos.TryGetValue(palabra,out id) && iconos.TryGetValue(id,out bmp) && bmp!=null){
+                    rangos.Add(new CharacterRange(sb.Length,4));dibujos.Add(bmp);sb.Append("\u00a0\u00a0\u00a0\u00a0");
+                }else sb.Append(palabra);
+            }
+            return sb.ToString();
+        }
+        void Dibujar(){
+            sucio=false;
+            Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
+            var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
+            using(var bmp=new Bitmap(size.Width,size.Height)){
+                using(var g=Graphics.FromImage(bmp))
+                using(var font=new Font("Segoe UI",letra,FontStyle.Bold,GraphicsUnit.Pixel))
+                using(var pen=new Pen(Color.FromArgb(230,0,0,0),Math.Max(2,letra/7f)){LineJoin=LineJoin.Round}){
+                    g.SmoothingMode=SmoothingMode.AntiAlias;
+                    if(editar)g.Clear(Color.FromArgb(175,63,38,110));
+                    else if(mensajes.Count>0 && fondo>0)g.Clear(Color.FromArgb(fondo*255/100,0,0,0));
+                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{new Mensaje{Autor="Mirador",Texto="Así se verá tu chat",Color="#67F5CA"}}:mensajes;
+                    int y=size.Height-(editar?25:8);
+                    for(int i=lista.Count-1;i>=0 && y>0;i--){
+                        var m=lista[i];
+                        string nick=m.Autor+": ";
+                        var rangos=new List<CharacterRange>();var dibujos=new List<Bitmap>();
+                        string texto=Preparar(m,nick,rangos,dibujos);
+                        var caja=new SizeF(size.Width-18,100000);
+                        using(var fmt=StringFormat.GenericTypographic){
+                        int alto=(int)Math.Ceiling(g.MeasureString(texto,font,caja,fmt).Height)+5;
+                        y-=alto;
+                        var rect=new RectangleF(9,y,caja.Width,alto+3);
+                        using(var path=new GraphicsPath()){
+                            path.AddString(texto,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                            g.DrawPath(pen,path);g.FillPath(Brushes.White,path);
+                            Color color=Color.FromArgb(108,232,215);
+                            if(System.Text.RegularExpressions.Regex.IsMatch(m.Color??"","^#[a-fA-F0-9]{6}$"))color=ColorTranslator.FromHtml(m.Color);
+                            if(color.GetBrightness()<0.45f)color=ControlPaint.Light(color,0.65f);
+                            using(var nombre=new GraphicsPath())
+                            using(var pincel=new SolidBrush(color)){
+                                nombre.AddString(nick,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                                g.FillPath(pincel,nombre);
+                            }
+                        }
+                        if(rangos.Count>0){
+                            fmt.SetMeasurableCharacterRanges(rangos.ToArray());
+                            var regiones=g.MeasureCharacterRanges(texto,font,rect,fmt);
+                            for(int j=0;j<regiones.Length;j++)using(var region=regiones[j]){
+                                var hueco=region.GetBounds(g);
+                                if(!hueco.IsEmpty)g.DrawImage(dibujos[j],hueco.X,hueco.Y+(hueco.Height-letra)/2,letra,letra);
+                            }
+                        }
+                        }
+                    }
+                    if(editar){
+                        using(var trazo=new Pen(Color.FromArgb(230,235,223,255),2)){
+                            g.DrawRectangle(trazo,1,1,size.Width-2,size.Height-2);
+                            for(int d=7;d<=19;d+=6)g.DrawLine(trazo,size.Width-d-3,size.Height-5,size.Width-5,size.Height-d-3);
+                        }
+                    }
+                }
+                var dc=CreateCompatibleDC(IntPtr.Zero);var img=bmp.GetHbitmap(Color.FromArgb(0));
+                var old=SelectObject(dc,img);var zero=Point.Empty;var blend=new Blend{alpha=255,format=1};
+                UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
+                SelectObject(dc,old);DeleteObject(img);DeleteDC(dc);
+            }
+        }
+    }
+}
