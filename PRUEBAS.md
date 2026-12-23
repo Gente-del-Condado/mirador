@@ -1,3 +1,11 @@
+# Pruebas de Mirador 1.8
+
+En la VM de Windows 11 se guardaron Ctrl + Mayús + 6, 7, 8, 9 y 0 en un registro temporal. Se rechazaron tanto un atajo duplicado como uno ocupado. Las diez pulsaciones automatizadas cambiaron el perfil sin desactivar el juego de prueba sin bordes. Se comprobaron el orden de las ventanas y el destino del puntero en 60 de 60 muestras. En el chat se descargaron un emote y una insignia desde Twitch para un mensaje de prueba. El informe está en `Pruebas/Informe-1.8-VM.txt`. El SHA-256 de Mirador.exe es `440c30d843d84bfd262f2775eca10175dc000ff5303f2e815c4ee8042962eb01`.
+
+En KDE aislado, el editor de atajos recibió cinco combinaciones nuevas, de Ctrl + Mayús + A a Ctrl + Mayús + E. Se comprobó el registro en KGlobalAccel, el intercambio de las cinco asignaciones, el rechazo de duplicados y la restauración de los valores iniciales. En Wine también se comprobó el cambio de teclas, los duplicados y la restauración.
+
+El motor procesó mensajes de prueba con roles simultáneos, antigüedad, VIP, fundador y usuarios sin roles. Se comprobaron emotes repetidos, puntuación, un emoji antes del emote y una palabra idéntica sin marcar. Se simularon los catálogos de insignias de Helix y se descargaron imágenes reales de Kappa y de la insignia de moderación desde Twitch. Se revisó el dibujo del chat en Qt y Wine. Una prueba con 320 imágenes sintéticas verificó la renovación de las 256 entradas de la caché. Se recibieron tres mensajes del chat público.
+
 # Pruebas de Mirador 1.7
 
 ## Windows 11 en VM por RDP, 1920 × 1080

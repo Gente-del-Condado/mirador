@@ -1,4 +1,4 @@
-MIRADOR  |  Windows y Linux 1.7
+MIRADOR  |  Windows y Linux 1.8
 
 PERFILES POR JUEGO
 Usa el menú Perfiles del icono violeta o el selector de Linux. El perfil 1
@@ -12,9 +12,20 @@ intervalo del contador y fuente de OBS. El canal, la sesión de Twitch,
 el puerto y la contraseña de OBS se comparten. Quitar el indicador en un
 perfil conserva la contraseña para los demás.
 
-Con los ajustes cerrados, usa Ctrl + Mayús + 1 a 5 (fila de números).
+ATAJOS PERSONALIZADOS
+Con los ajustes cerrados, usa Ctrl + Mayús + 1 a 5 (fila de números)
+o cambia cada combinación desde Configurar atajos.
+
+Windows · Menú del icono violeta → Perfiles → Configurar atajos.
+Linux KDE · Diagnóstico → Activar atajos globales de KDE → Configurar atajos.
+
+Pulsa en cada campo, teclea la combinación y guarda. Puedes intercambiar
+dos atajos en la misma operación. Usa Supr en Windows o la X en KDE para
+dejar un campo vacío. Restablecer recupera las teclas iniciales.
+En Windows combina Ctrl, Alt o Mayús con letras o números, o usa una
+tecla de función excepto F12. Ctrl + Alt + F9 y F10 abren los ajustes.
 Windows activa las teclas disponibles al arrancar. En Linux con KDE,
-marca Atajos globales de KDE en Diagnóstico. Requiere dbus-python.
+marca Activar atajos globales de KDE en Diagnóstico. Requiere dbus-python.
 En otros escritorios asigna un atajo global al lanzador con su ruta
 completa y el argumento --perfil 2 para abrir el segundo perfil.
 
@@ -86,6 +97,12 @@ El valor 0 mantiene los mensajes hasta que se desplacen fuera del área.
 Es de solo lectura y usa el chat público del canal configurado. No envía
 mensajes ni necesita una sesión aparte. Los mensajes se mantienen en
 memoria (máximo 100). Usa emotes nativos estáticos desde la CDN de Twitch.
+Los emotes aparecen donde Twitch los marca. Si falta la imagen se
+conserva el texto. Las etiquetas doradas muestran los roles que envía
+Twitch, entre ellos CANAL, MOD, VIP, SUB, FUND, STAFF y PRIME. SUB 12m
+indica doce meses de suscripción. Un usuario puede tener varios roles.
+Con la sesión de Twitch conectada se consultan las insignias oficiales
+globales y del canal. Durante la primera carga se muestran las etiquetas.
 No incluye BTTV, FFZ ni 7TV. Cierra Ghost Chat si no quieres dos chats.
 
 CONEXIÓN OFICIAL CON TWITCH EN WINDOWS

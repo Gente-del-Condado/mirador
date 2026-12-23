@@ -21,7 +21,7 @@ sealed class Twitch {
     public Twitch(string datos,Action<string> guardar,HttpMessageHandler handler=null) {
         this.guardar=guardar;
         http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(10)};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.7");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.8");
         string[] partes=datos.Split('\n');
         if(partes.Length==3){id=partes[0];acceso=partes[1];refresh=partes[2];}
     }
@@ -130,6 +130,42 @@ sealed class Twitch {
         try{if(Conectado)await Preparar(CancellationToken.None).ConfigureAwait(false);}
         catch(Exception){/* Se vuelve a intentar y se informa al consultar. */}
         finally{mutex.Release();}
+    }
+    [DataContract] class Catalogo {
+        [DataMember] public Grupo[] data {get;set;}
+    }
+    [DataContract] class Grupo {
+        [DataMember] public string set_id {get;set;}
+        [DataMember] public Insignia[] versions {get;set;}
+    }
+    [DataContract] class Insignia {
+        [DataMember] public string id {get;set;}
+        [DataMember] public string image_url_2x {get;set;}
+    }
+    // Solo se consulta el catálogo tras recibir el primer mensaje con insignias.
+    public async Task<Dictionary<string,string>> Insignias(string sala,CancellationToken ct){
+        var res=new Dictionary<string,string>();
+        if(!Conectado||!System.Text.RegularExpressions.Regex.IsMatch(sala??"","^[0-9]{1,24}$"))return res;
+        string token=acceso,cliente=id;
+        foreach(string ruta in new[]{"global","?broadcaster_id="+sala}){
+            try{
+                string url="https://api.twitch.tv/helix/chat/badges"+(ruta=="global"?"/":"")+ruta;
+                using(var req=new HttpRequestMessage(HttpMethod.Get,url)){
+                    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                    req.Headers.Add("Client-Id",cliente);
+                    using(var r=await http.SendAsync(req,ct).ConfigureAwait(false)){
+                        if(!r.IsSuccessStatusCode)continue;
+                        var catalogo=Leer<Catalogo>(await r.Content.ReadAsStringAsync().ConfigureAwait(false));
+                        foreach(var grupo in catalogo.data)foreach(var v in grupo.versions){
+                            var match=System.Text.RegularExpressions.Regex.Match(v.image_url_2x??"",
+                                @"^https://static-cdn\.jtvnw\.net/badges/v1/([0-9a-fA-F-]{36})/2$");
+                            if(match.Success)res[grupo.set_id+"/"+v.id]="badge:"+match.Groups[1].Value;
+                        }
+                    }
+                }
+            }catch(Exception){if(ct.IsCancellationRequested)break;}
+        }
+        return res;
     }
     public async Task<string> Consultar(string canal,CancellationToken ct){
         await mutex.WaitAsync(ct).ConfigureAwait(false);

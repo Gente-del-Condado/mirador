@@ -123,7 +123,7 @@ class Overlay(QWidget):
         if self.chat:
             if not self.edit and m.messages:p.fillRect(self.rect(),QColor(0,0,0,int(m.bg.value()*2.55)))
             entries=m.messages
-            if self.edit and not entries:entries=[dict(nombre="Mirador",texto="Arrastra el chat a tu posición",color="#64efcd")]
+            if self.edit and not entries:entries=[dict(nombre="Mirador",roles="[MOD] [SUB] ",texto="Arrastra el chat a tu posición",color="#64efcd")]
             if self.edit:
                 p.setPen(QPen(QColor("#ebdfff"),2))
                 p.drawRect(1,1,self.width()-2,self.height()-2)
@@ -136,10 +136,12 @@ class Overlay(QWidget):
                 doc.setDocumentMargin(2)
                 doc.setTextWidth(self.width()-14)
                 parts=[]
-                for word in item["texto"].split(" "):
-                    icon=m.images.get((item.get("codigos") or {}).get(word))
-                    parts.append('<img src="data:image/png;base64,%s" width="%d" height="%d">'%(icon,m.fontpx.value(),m.fontpx.value()) if icon else html.escape(word))
-                doc.setHtml('<div style="font-size:%dpx;font-weight:600;color:white"><span style="color:%s">%s:</span> %s</div>'%(m.fontpx.value(),c.name(),html.escape(item["nombre"])," ".join(parts)))
+                for part in item.get("partes") or [{"texto":item["texto"]}]:
+                    icon=m.images.get(part.get("id"))
+                    parts.append('<img src="data:image/png;base64,%s" width="%d" height="%d">'%(icon,m.fontpx.value(),m.fontpx.value()) if icon else html.escape(part["texto"]))
+                badges="".join('<img src="data:image/png;base64,%s" width="%d" height="%d">'%(m.images[k],m.fontpx.value(),m.fontpx.value()) for k in (item.get("insignias") or [])[:8] if k in m.images)
+                roles=badges+html.escape(item.get("roles") or "")
+                doc.setHtml('<div style="font-size:%dpx;font-weight:600;color:white;white-space:pre-wrap"><span style="color:#ffda50">%s</span><span style="color:%s">%s:</span> %s</div>'%(m.fontpx.value(),roles,c.name(),html.escape(item["nombre"]),"".join(parts)))
                 y-=doc.size().height()
                 p.save();p.translate(7,y)
                 if m.bg.value()<55:
@@ -180,7 +182,7 @@ class Mirador(QWidget, Perfiles):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 1.7")
+        self.setWindowTitle("Mirador 1.8")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -375,7 +377,9 @@ class Mirador(QWidget, Perfiles):
                 self.auth.setText("Autoriza en twitch.tv/activate · "+r["c"]);QDesktopServices.openUrl(QUrl(r["url"]))
             elif op=="error":self.auth.setText(r["s"])
             elif op=="imagen":
-                self.images[r["id"]]=r["bytes"];self.chat.update()
+                if r["bytes"]:self.images[r["id"]]=r["bytes"]
+                else:self.images.pop(r["id"],None)
+                self.chat.update()
             elif op=="chat":
                 a=r["accion"]
                 if a=="mensaje":

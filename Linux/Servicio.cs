@@ -48,10 +48,6 @@ class Servicio {
             Emitir(new{op="conectado"});
         }catch(Exception){if(!ct.IsCancellationRequested)Emitir(new{op="error",s="Twitch no pudo autorizar la sesión. Comprueba el Client ID."});}
     }
-    static async Task Icono(string id,CancellationToken ct){
-        var bytes=await Emotes.Descargar(id);
-        if(bytes!=null&&!ct.IsCancellationRequested)Emitir(new{op="imagen",id,bytes});
-    }
     static void Lanzar(Dictionary<string,string> a,CancellationToken ct){
         string canal=Canal.Nombre(a["canal"]);
         if(canal=="")return;
@@ -60,13 +56,18 @@ class Servicio {
         _=Task.Run(async()=>{while(!ct.IsCancellationRequested){await Task.Delay(60000,ct);await twitch.Mantener();}},ct);
         if(a["fuente"]!="")_=Obs.Vigilar(int.Parse(a["puerto"]),a["clave"],a["fuente"],
             (mute,estado)=>{if(!ct.IsCancellationRequested)Emitir(new{op="obs",mute,estado});},ct);
-        var pedidos=new HashSet<string>();
-        if(a["chat"]=="1")_=Chat.Escuchar(canal,(accion,m)=>{
+        var cache=new CacheChat();
+        Action<string,byte[]> mostrar=(id,bytes)=>{
+            if(!ct.IsCancellationRequested)Emitir(new{op="imagen",id,bytes});
+        };
+        if(a["chat"]=="1")_=Chat.Escuchar(canal,Chat.ConInsignias(twitch,(accion,m)=>{
             if(ct.IsCancellationRequested)return;
-            var codigos=m==null?null:Emotes.Codigos(m);
-            if(codigos!=null)foreach(var id in codigos.Values)
-                if(pedidos.Count<256 && pedidos.Add(id))_=Icono(id,ct);
-            Emitir(new{op="chat",accion,codigos,nombre=m?.Autor,texto=m?.Texto,color=m?.Color,id=m?.Id,usuario=m?.Usuario});
-        },ct);
+            var partes=m==null?null:Emotes.Partes(m);
+            if(partes!=null)foreach(var parte in partes)
+                if(parte.id!=null)_=cache.Pedir(parte.id,mostrar);
+            if(m!=null)foreach(string id in m.Iconos)
+                _=cache.Pedir(id,mostrar);
+            Emitir(new{op="chat",accion,partes,insignias=m?.Iconos,roles=m?.Roles,nombre=m?.Autor,texto=m?.Texto,color=m?.Color,id=m?.Id,usuario=m?.Usuario});
+        },ct),ct);
     }
 }

@@ -21,8 +21,11 @@ class Perfiles:
         self.profile_menu = menu.addMenu("Perfiles")
         self.refresh_profiles()
         self.profiles.activated.connect(lambda i: self.switch(i+1, editing=True))
-        self.shortcuts = QCheckBox("Atajos globales de KDE · Ctrl + Mayús + 1 a 5")
+        self.shortcuts = QCheckBox("Activar atajos globales de KDE")
         diagnostics.addRow(self.shortcuts)
+        edit_keys = QPushButton("Configurar atajos…")
+        edit_keys.clicked.connect(self.edit_keys)
+        diagnostics.addRow(edit_keys)
         diagnostics.addRow(QLabel("Otros escritorios · asigna Mirador --perfil 1 a 5"))
         self.info = QLabel()
         self.info.setWordWrap(True)
@@ -112,9 +115,12 @@ class Perfiles:
                 raise RuntimeError("KGlobalAccel")
             api = dbus.Interface(self.bus.get_object(service, "/kglobalaccel"), "org.kde.KGlobalAccel")
             missing = []
+            self.key_api = api
+            self.actions = []
             for n in range(1, 6):
                 action = ["mirador", f"perfil{n}", "Mirador", f"Perfil {n}"]
                 api.doRegister(action)
+                self.actions.append(action)
                 keys = api.setShortcut(action, [0x06000030+n], 2)
                 if not any(keys):
                     missing.append(str(n))
@@ -129,4 +135,80 @@ class Perfiles:
 
     def pressed(self, component, action, timestamp):
         if component == "mirador" and action in [f"perfil{i}" for i in range(1, 6)]:
-            QTimer.singleShot(0, lambda: self.switch(int(action[-1])))
+            if not getattr(self,"editing_keys",False):
+                QTimer.singleShot(0, lambda: self.switch(int(action[-1])))
+
+    def assign_keys(self, values):
+        api = self.key_api
+        used = [key for key in values if key]
+        if len(used) != len(set(used)):
+            raise ValueError("Dos perfiles usan la misma combinación.")
+        old = [list(api.shortcut(action)) for action in self.actions]
+        for i, key in enumerate(values):
+            if key and not any(key in seq for seq in old) and not api.isGlobalShortcutAvailable(key, "mirador"):
+                raise ValueError(f"El atajo del perfil {i+1} ya está ocupado.")
+
+        def replace(sequences):
+            # Liberar primero permite intercambiar dos combinaciones.
+            for action in self.actions:
+                api.setShortcut(action, [], 6)
+            for i, (action, seq) in enumerate(zip(self.actions, sequences)):
+                result = api.setShortcut(action, seq, 6)
+                if list(filter(bool, result)) != list(filter(bool, seq)):
+                    raise ValueError(f"KDE no aceptó el atajo del perfil {i+1}.")
+        try:
+            replace([[v] if v else [] for v in values])
+        except Exception:
+            replace(old)
+            raise
+
+    def edit_keys(self):
+        from PySide6.QtWidgets import QDialog, QFormLayout, QKeySequenceEdit, QDialogButtonBox
+        from PySide6.QtGui import QKeySequence
+        if not self.bus:
+            self.info.setText("Activa los atajos de KDE o asigna Mirador --perfil 1 a 5 en tu escritorio.")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Mirador · Atajos de perfiles")
+        form = QFormLayout(dialog)
+        fields = []
+        for i, action in enumerate(self.actions):
+            seq = self.key_api.shortcut(action)
+            field = QKeySequenceEdit(QKeySequence(int(seq[0])) if seq else QKeySequence())
+            field.setMaximumSequenceLength(1)
+            field.setClearButtonEnabled(True)
+            fields.append(field)
+            form.addRow(self.profiles.itemText(i), field)
+        error = QLabel()
+        error.setWordWrap(True)
+        form.addRow(error)
+        buttons = QDialogButtonBox()
+        reset = buttons.addButton("Restablecer", QDialogButtonBox.ResetRole)
+        buttons.addButton("Guardar", QDialogButtonBox.AcceptRole)
+        buttons.addButton("Cancelar", QDialogButtonBox.RejectRole)
+        form.addRow(buttons)
+
+        def save():
+            keys = [k.keySequence()[0].toCombined() if k.keySequence().count() else 0 for k in fields]
+            if any(k and not (k & 0x1e000000 or 0x01000030 <= k <= 0x01000052) for k in keys):
+                error.setText("Usa una tecla de función o añade Ctrl, Alt, Mayús o Meta.")
+                return
+            try:
+                self.assign_keys(keys)
+            except Exception as exc:
+                error.setText(str(exc))
+                return
+            self.info.setText("Atajos guardados en KDE.")
+            dialog.accept()
+
+        def defaults():
+            for n, field in enumerate(fields, 1):
+                field.setKeySequence(QKeySequence(0x06000030+n))
+        reset.clicked.connect(defaults)
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(dialog.reject)
+        self.editing_keys = True
+        try:
+            dialog.exec()
+        finally:
+            self.editing_keys = False

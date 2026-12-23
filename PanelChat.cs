@@ -19,11 +19,11 @@ partial class Mirador {
         lector=new System.Threading.CancellationTokenSource();
         var ct=lector.Token;
         string nombre=canal;
-        System.Threading.Tasks.Task.Run(()=>Chat.Escuchar(nombre,(accion,m)=>ui.Post(_=>{
+        System.Threading.Tasks.Task.Run(()=>Chat.Escuchar(nombre,Chat.ConInsignias(twitch,(accion,m)=>ui.Post(_=>{
             if(ct.IsCancellationRequested||IsDisposed)return;
             if(m==null)estadoChat=accion;
             else chat.Recibir(accion,m);
-        },null),ct));
+        },null),ct),ct));
     }
     void AjustarChat(){
         if(ajustesChat!=null){ajustesChat.Activate();return;}
@@ -135,18 +135,23 @@ partial class Mirador {
         public void Recibir(string accion,Mensaje m){
             if(accion=="mensaje"){
                 if(!String.IsNullOrEmpty(m.Id)&&mensajes.Exists(x=>x.Id==m.Id))return;
-                foreach(string id in Emotes.Codigos(m).Values)Descargar(id);
+                foreach(string id in m.Iconos)Descargar(id);
+                foreach(var parte in Emotes.Partes(m))if(parte.id!=null)Descargar(parte.id);
                 mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
             }else if(accion=="quitar")mensajes.RemoveAll(x=>x.Id==m.Id);
             else if(accion=="borrar")mensajes.RemoveAll(x=>m.Usuario==""||x.Usuario==m.Usuario);
             sucio=true;
         }
         readonly Dictionary<string,Bitmap> iconos=new Dictionary<string,Bitmap>();
+        readonly CacheChat cache=new CacheChat();
         async void Descargar(string id){
-            if(iconos.ContainsKey(id)||iconos.Count>=256)return;
-            iconos[id]=null;
-            var bytes=await Emotes.Descargar(id);
-            if(IsDisposed||bytes==null)return;
+            await cache.Pedir(id,ActualizarImagen);
+        }
+        void ActualizarImagen(string id,byte[] bytes){
+            if(IsDisposed)return;
+            Bitmap anterior;
+            if(iconos.TryGetValue(id,out anterior)){anterior.Dispose();iconos.Remove(id);}
+            if(bytes==null){sucio=true;return;}
             try{
                 using(var memoria=new System.IO.MemoryStream(bytes))
                 using(var imagen=Image.FromStream(memoria))iconos[id]=new Bitmap(imagen);
@@ -155,16 +160,12 @@ partial class Mirador {
         }
         string Preparar(Mensaje m,string nick,List<CharacterRange> rangos,List<Bitmap> dibujos){
             if(string.IsNullOrEmpty(m.Emotes))return nick+m.Texto;
-            var codigos=Emotes.Codigos(m);
             var sb=new System.Text.StringBuilder(nick);
-            bool espacio=false;
-            foreach(string palabra in m.Texto.Split(' ')){
-                if(espacio)sb.Append(" ");
-                espacio=true;
-                string id;Bitmap bmp;
-                if(dibujos.Count<32 && codigos.TryGetValue(palabra,out id) && iconos.TryGetValue(id,out bmp) && bmp!=null){
+            foreach(var parte in Emotes.Partes(m)){
+                Bitmap bmp;
+                if(dibujos.Count<32 && parte.id!=null && iconos.TryGetValue(parte.id,out bmp) && bmp!=null){
                     rangos.Add(new CharacterRange(sb.Length,4));dibujos.Add(bmp);sb.Append("\u00a0\u00a0\u00a0\u00a0");
-                }else sb.Append(palabra);
+                }else sb.Append(parte.texto);
             }
             return sb.ToString();
         }
@@ -179,12 +180,19 @@ partial class Mirador {
                     g.SmoothingMode=SmoothingMode.AntiAlias;
                     if(editar)g.Clear(Color.FromArgb(175,63,38,110));
                     else if(mensajes.Count>0 && fondo>0)g.Clear(Color.FromArgb(fondo*255/100,0,0,0));
-                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{new Mensaje{Autor="Mirador",Texto="Así se verá tu chat",Color="#67F5CA"}}:mensajes;
+                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{new Mensaje{Autor="Mirador",Roles="[MOD] [SUB] ",Texto="Así se verá tu chat",Color="#67F5CA"}}:mensajes;
                     int y=size.Height-(editar?25:8);
                     for(int i=lista.Count-1;i>=0 && y>0;i--){
                         var m=lista[i];
-                        string nick=m.Autor+": ";
                         var rangos=new List<CharacterRange>();var dibujos=new List<Bitmap>();
+                        string prefijo="";
+                        foreach(string id in m.Iconos){
+                            Bitmap icono;
+                            if(dibujos.Count>=8||!iconos.TryGetValue(id,out icono)||icono==null)continue;
+                            rangos.Add(new CharacterRange(prefijo.Length,4));dibujos.Add(icono);
+                            prefijo+="\u00a0\u00a0\u00a0\u00a0";
+                        }
+                        string nick=prefijo+m.Roles+m.Autor+": ";
                         string texto=Preparar(m,nick,rangos,dibujos);
                         var caja=new SizeF(size.Width-18,100000);
                         using(var fmt=StringFormat.GenericTypographic){
@@ -201,6 +209,12 @@ partial class Mirador {
                             using(var pincel=new SolidBrush(color)){
                                 nombre.AddString(nick,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
                                 g.FillPath(pincel,nombre);
+                                if(!string.IsNullOrEmpty(m.Roles)){
+                                    using(var insignias=new GraphicsPath()){
+                                        insignias.AddString(prefijo+m.Roles,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                                        g.FillPath(Brushes.Gold,insignias);
+                                    }
+                                }
                             }
                         }
                         if(rangos.Count>0){

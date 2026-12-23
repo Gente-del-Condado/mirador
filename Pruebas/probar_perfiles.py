@@ -47,6 +47,16 @@ try:
         w.shortcuts.setChecked(True)
         print(w.info.text(),flush=True)
         assert w.shortcuts.isChecked()
+        defaults=[0x06000031+i for i in range(5)]
+        custom=[0x06000041+i for i in range(5)]
+        w.assign_keys(custom)
+        w.assign_keys(custom[::-1])
+        try:
+            w.assign_keys([custom[0]]*5)
+            raise AssertionError("duplicados")
+        except ValueError:pass
+        assert [int(w.key_api.shortcut(a)[0]) for a in w.actions]==custom[::-1]
+        w.assign_keys(defaults)
         obj=dbus.SessionBus().get_object("org.kde.kglobalaccel","/component/mirador")
         obj.invokeShortcut("perfil1",dbus_interface="org.kde.kglobalaccel.Component")
         QTest.qWait(350)

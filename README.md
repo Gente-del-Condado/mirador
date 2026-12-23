@@ -29,6 +29,12 @@ Cada perfil incluye las posiciones, el color del contador, los tamaños de letra
 
 Con las ventanas bloqueadas, usa **Ctrl + Mayús + 1** hasta **Ctrl + Mayús + 5**. En KDE activa los atajos desde Diagnóstico con `dbus-python` instalado. En otros escritorios de Linux asigna tus combinaciones al comando `/ruta/a/Mirador --perfil 1` cambiando el número. En Windows, el menú indica si otro programa ocupa un atajo.
 
+En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre **Diagnóstico → Configurar atajos** con los atajos globales activados. Pulsa en cada campo y teclea una combinación. Guarda los cinco juntos para poder intercambiarlos. Puedes quitar un atajo con Supr en Windows o con la X en KDE.
+
+## Chat de Twitch
+
+Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes nativos estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Con sesión de Twitch, también se solicitan las imágenes de las insignias globales y del canal. Mientras se carga el catálogo se muestran las etiquetas. Las imágenes se mantienen en una caché de 256 entradas. BTTV, FFZ y 7TV quedan fuera de esta versión.
+
 ## Compilar
 
 ### Windows
@@ -48,6 +54,6 @@ Para ejecutar el paquete ya compilado basta con el runtime .NET 8 o posterior y 
 
 ## Pruebas
 
-[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.7](PRUEBAS.md)
+[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.8](PRUEBAS.md)
 
 Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas tus credenciales, tu configuración personal ni los códigos de autorización de Twitch.

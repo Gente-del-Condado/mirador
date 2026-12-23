@@ -1,4 +1,4 @@
-Pruebas de Mirador 1.7
+Pruebas de Mirador 1.8
 
 Se han ejecutado en Linux las pruebas de Twitch con respuestas simuladas
 (Pruebas.cs), la temporización de consultas (Cadencia.cs), la conexión IRC
