@@ -1,4 +1,4 @@
-MIRADOR  |  Windows y Linux 1.8
+MIRADOR  |  Windows y Linux 1.9
 
 PERFILES POR JUEGO
 Usa el menú Perfiles del icono violeta o el selector de Linux. El perfil 1
@@ -96,14 +96,19 @@ Puedes cambiar ancho, alto, tamaño del texto, fondo y tiempo en pantalla.
 El valor 0 mantiene los mensajes hasta que se desplacen fuera del área.
 Es de solo lectura y usa el chat público del canal configurado. No envía
 mensajes ni necesita una sesión aparte. Los mensajes se mantienen en
-memoria (máximo 100). Usa emotes nativos estáticos desde la CDN de Twitch.
+memoria (máximo 100). Admite emotes animados y estáticos de Twitch.
 Los emotes aparecen donde Twitch los marca. Si falta la imagen se
 conserva el texto. Las etiquetas doradas muestran los roles que envía
 Twitch, entre ellos CANAL, MOD, VIP, SUB, FUND, STAFF y PRIME. SUB 12m
 indica doce meses de suscripción. Un usuario puede tener varios roles.
 Con la sesión de Twitch conectada se consultan las insignias oficiales
 globales y del canal. Durante la primera carga se muestran las etiquetas.
-No incluye BTTV, FFZ ni 7TV. Cierra Ghost Chat si no quieres dos chats.
+7TV, BetterTTV y FrankerFaceZ se activan al entrar al chat. Mirador envía
+el identificador público del canal para buscar sus emotes. Usa la grafía
+exacta y separa los nombres con espacios. Los emotes nativos tienen
+prioridad, seguidos de los del canal y los globales. Los GIF se detienen
+cuando dejan de estar visibles. Si falla un servicio, se conserva el texto.
+Cierra Ghost Chat si no quieres dos chats.
 
 CONEXIÓN OFICIAL CON TWITCH EN WINDOWS
 

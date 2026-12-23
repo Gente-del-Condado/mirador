@@ -36,7 +36,7 @@ static class Canal {
     }
     static Canal(){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.8");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.9");
     }
     public static async Task<Tuple<string,string>> Consultar(string canal, System.Threading.CancellationToken token,Twitch twitch) {
         string log="Twitch · Sin sesión\n";

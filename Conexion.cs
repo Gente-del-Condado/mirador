@@ -27,7 +27,7 @@ partial class Mirador {
     Form conexion;
     void Conectar(){
         if(conexion!=null){conexion.Activate();return;}
-        var f=conexion=new Form{Text="Mirador 1.8   ·   Conexión con Twitch",Font=new Font("Segoe UI",10),
+        var f=conexion=new Form{Text="Mirador 1.9   ·   Conexión con Twitch",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(460,400),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};

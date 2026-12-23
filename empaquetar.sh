@@ -4,7 +4,7 @@ exe=$(realpath "${1:?Indica la ruta de Mirador.exe para Windows}")
 test -r "$exe"
 cd "$(dirname "$0")"
 ./Linux/compilar.sh
-version=1.8
+version=1.9
 linux=Mirador-$version-Linux
 win=Mirador-$version-Windows
 mkdir -p dist

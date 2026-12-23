@@ -87,7 +87,7 @@ partial class Mirador {
         public bool sucio=true;
         bool editar;
         readonly List<Mensaje> mensajes=new List<Mensaje>();
-        readonly Timer timer=new Timer{Interval=100};
+        readonly Timer timer=new Timer{Interval=33};
         public Action<int,int> redimensionar;
         Point inicio;
         Size dimensiones;
@@ -127,7 +127,9 @@ partial class Mirador {
             MouseCaptureChanged+=(s,e)=>{if(!Capture)arrastrando=false;};
             timer.Tick+=(s,e)=>{
                 if(!editar && segundos>0 && mensajes.RemoveAll(x=>(DateTime.UtcNow-x.Hora).TotalSeconds>segundos)>0)sucio=true;
-                if(sucio && Visible)Dibujar();
+                if(!Visible)return;
+                foreach(var icono in visibles)if(icono.Avanzar(reloj.ElapsedMilliseconds))sucio=true;
+                if(sucio)Dibujar();
             };
             FormClosed+=(s,e)=>{timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
         }
@@ -142,35 +144,74 @@ partial class Mirador {
             else if(accion=="borrar")mensajes.RemoveAll(x=>m.Usuario==""||x.Usuario==m.Usuario);
             sucio=true;
         }
-        readonly Dictionary<string,Bitmap> iconos=new Dictionary<string,Bitmap>();
+        // GDI+ necesita que el flujo siga abierto mientras decodifica el GIF.
+        sealed class Icono:IDisposable {
+            readonly System.IO.MemoryStream flujo;
+            public readonly Image imagen;
+            readonly int[] tiempos;
+            int paso;
+            long siguiente;
+            public Icono(byte[] bytes){
+                flujo=new System.IO.MemoryStream(bytes,false);
+                try{
+                    imagen=Image.FromStream(flujo);
+                    if(bytes[0]!=71)return;
+                    int count=imagen.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time);
+                    if(count<2)return;
+                    byte[] metadata=null;
+                    try{metadata=imagen.GetPropertyItem(0x5100).Value;}catch(ArgumentException){}
+                    tiempos=new int[count];
+                    for(int n=0;n<count;n++){
+                        int t=metadata!=null&&metadata.Length>=4*(n+1)?BitConverter.ToInt32(metadata,4*n):10;
+                        tiempos[n]=t>0&&t<=6000?Math.Max(20,t*10):100;
+                    }
+                }catch{Dispose();throw;}
+            }
+            public bool Avanzar(long ahora){
+                if(tiempos==null)return false;
+                if(siguiente==0 || ahora-siguiente>1000)siguiente=ahora+tiempos[paso];
+                if(ahora<siguiente)return false;
+                do{
+                    paso=(paso+1)%tiempos.Length;
+                    siguiente+=tiempos[paso];
+                }while(ahora>=siguiente);
+                imagen.SelectActiveFrame(System.Drawing.Imaging.FrameDimension.Time,paso);
+                return true;
+            }
+            public void Dispose(){if(imagen!=null)imagen.Dispose();flujo.Dispose();}
+        }
+        readonly System.Diagnostics.Stopwatch reloj=System.Diagnostics.Stopwatch.StartNew();
+        readonly HashSet<Icono> visibles=new HashSet<Icono>();
+        readonly Dictionary<string,Icono> iconos=new Dictionary<string,Icono>();
+
         readonly CacheChat cache=new CacheChat();
         async void Descargar(string id){
             await cache.Pedir(id,ActualizarImagen);
         }
         void ActualizarImagen(string id,byte[] bytes){
             if(IsDisposed)return;
-            Bitmap anterior;
-            if(iconos.TryGetValue(id,out anterior)){anterior.Dispose();iconos.Remove(id);}
+            Icono anterior;
+            if(iconos.TryGetValue(id,out anterior)){visibles.Remove(anterior);anterior.Dispose();iconos.Remove(id);}
             if(bytes==null){sucio=true;return;}
             try{
-                using(var memoria=new System.IO.MemoryStream(bytes))
-                using(var imagen=Image.FromStream(memoria))iconos[id]=new Bitmap(imagen);
+                iconos[id]=new Icono(bytes);
                 sucio=true;
-            }catch(ArgumentException){}
+            }catch(ArgumentException){}catch(System.Runtime.InteropServices.ExternalException){}
         }
-        string Preparar(Mensaje m,string nick,List<CharacterRange> rangos,List<Bitmap> dibujos){
-            if(string.IsNullOrEmpty(m.Emotes))return nick+m.Texto;
+        string Preparar(Mensaje m,string nick,List<CharacterRange> rangos,List<Icono> dibujos){
+            if(string.IsNullOrEmpty(m.Emotes)&&m.Catalogos==null)return nick+m.Texto;
             var sb=new System.Text.StringBuilder(nick);
             foreach(var parte in Emotes.Partes(m)){
-                Bitmap bmp;
+                Icono bmp;
                 if(dibujos.Count<32 && parte.id!=null && iconos.TryGetValue(parte.id,out bmp) && bmp!=null){
-                    rangos.Add(new CharacterRange(sb.Length,4));dibujos.Add(bmp);sb.Append("\u00a0\u00a0\u00a0\u00a0");
+                    int ancho=(int)Math.Ceiling(4*Math.Min(3.0,Math.Max(1.0,(double)bmp.imagen.Width/bmp.imagen.Height)));
+                    rangos.Add(new CharacterRange(sb.Length,ancho));dibujos.Add(bmp);sb.Append('\u00a0',ancho);
                 }else sb.Append(parte.texto);
             }
             return sb.ToString();
         }
         void Dibujar(){
-            sucio=false;
+            sucio=false;visibles.Clear();
             Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
             var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
             using(var bmp=new Bitmap(size.Width,size.Height)){
@@ -184,10 +225,10 @@ partial class Mirador {
                     int y=size.Height-(editar?25:8);
                     for(int i=lista.Count-1;i>=0 && y>0;i--){
                         var m=lista[i];
-                        var rangos=new List<CharacterRange>();var dibujos=new List<Bitmap>();
+                        var rangos=new List<CharacterRange>();var dibujos=new List<Icono>();
                         string prefijo="";
                         foreach(string id in m.Iconos){
-                            Bitmap icono;
+                            Icono icono;
                             if(dibujos.Count>=8||!iconos.TryGetValue(id,out icono)||icono==null)continue;
                             rangos.Add(new CharacterRange(prefijo.Length,4));dibujos.Add(icono);
                             prefijo+="\u00a0\u00a0\u00a0\u00a0";
@@ -222,7 +263,12 @@ partial class Mirador {
                             var regiones=g.MeasureCharacterRanges(texto,font,rect,fmt);
                             for(int j=0;j<regiones.Length;j++)using(var region=regiones[j]){
                                 var hueco=region.GetBounds(g);
-                                if(!hueco.IsEmpty)g.DrawImage(dibujos[j],hueco.X,hueco.Y+(hueco.Height-letra)/2,letra,letra);
+                                if(!hueco.IsEmpty && hueco.Bottom>0){
+                                    var icono=dibujos[j];visibles.Add(icono);
+                                    var fotograma=icono.imagen;
+                                    float escala=Math.Min((float)letra/fotograma.Height,hueco.Width/fotograma.Width);
+                                    g.DrawImage(fotograma,hueco.X,hueco.Y+(hueco.Height-fotograma.Height*escala)/2,fotograma.Width*escala,fotograma.Height*escala);
+                                }
                             }
                         }
                         }

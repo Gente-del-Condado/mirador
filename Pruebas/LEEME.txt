@@ -1,4 +1,4 @@
-Pruebas de Mirador 1.8
+Pruebas de Mirador 1.9
 
 Se han ejecutado en Linux las pruebas de Twitch con respuestas simuladas
 (Pruebas.cs), la temporización de consultas (Cadencia.cs), la conexión IRC
@@ -14,7 +14,7 @@ XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=xcb PYTHONPATH=$PWD/Linux python3 P
 La prueba utiliza PySide6 y el motor compilado de Linux. Reinicia el
 simulador antes de repetir la prueba o de ejecutar Check.cs.
 Los programas de consola C# se compilan de uno en uno con las fuentes
-compartidas Canal, Chat, Emotes, Obs, Sondeo y Twitch.
+compartidas Canal, Chat, Emotes, Proveedores, Obs, Sondeo y Twitch.
 
 También se ha probado la conexión a una instancia de OBS Studio 33.0.3
 con WebSocket 5.7.6, perfil aislado y fuente multimedia temporal. Se
@@ -32,3 +32,13 @@ Comprueba la selección de perfiles con una configuración temporal.
 XDG_CONFIG_HOME=$(mktemp -d) PYTHONPATH=$PWD/Linux python3 Pruebas/probar_perfiles.py
 Para incluir el registro de teclas, usa MIRADOR_TEST_KDE=1 exclusivamente
 en una sesión de prueba con KGlobalAccel y bus de sesión aislados.
+
+Emotes animados y catálogos externos
+
+dotnet build Pruebas/Pruebas.csproj -c Release -p:StartupObject=ProveedoresTest -t:Rebuild
+dotnet Pruebas/bin/Release/net8.0/Pruebas.dll
+XDG_CONFIG_HOME=$(mktemp -d) PYTHONPATH=$PWD/Linux python3 Pruebas/animacion.py
+
+Estas pruebas de integración consultan servicios públicos. Los propietarios
+de los canales pueden cambiar los códigos disponibles en sus catálogos.
+La prueba visual compara capturas del chat y comprueba la pausa de los GIF.

@@ -1,6 +1,6 @@
 # Mirador
 
-Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes nativos estáticos.
+Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
 ## Empezar
 
@@ -33,7 +33,11 @@ En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre
 
 ## Chat de Twitch
 
-Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes nativos estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Con sesión de Twitch, también se solicitan las imágenes de las insignias globales y del canal. Mientras se carga el catálogo se muestran las etiquetas. Las imágenes se mantienen en una caché de 256 entradas. BTTV, FFZ y 7TV quedan fuera de esta versión.
+Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Con sesión de Twitch, también se solicitan las imágenes de las insignias globales y del canal. Mientras se carga el catálogo se muestran las etiquetas. Las imágenes se mantienen en una caché de 256 entradas. Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
+
+Además de Twitch, se consultan los catálogos globales y del canal de **7TV, BetterTTV y FrankerFaceZ**. Escribe el nombre exacto de cada emote, separado por espacios. Twitch tiene prioridad sobre los demás. Cuando hay coincidencias entre terceros, primero se buscan los del canal y luego los globales. Dentro de cada grupo el orden es 7TV, BTTV y FFZ.
+
+Al conectarse al chat, Mirador consulta los servicios externos con el identificador público del canal. No les envía el texto de los mensajes ni la sesión de Twitch. Los emotes se descargan cuando aparecen. Los catálogos se cargan al entrar al chat. Si un servicio tarda en responder, los primeros mensajes pueden conservar sus códigos en texto. No se incluyen las imágenes de los proveedores en los paquetes.
 
 ## Compilar
 
@@ -54,6 +58,6 @@ Para ejecutar el paquete ya compilado basta con el runtime .NET 8 o posterior y 
 
 ## Pruebas
 
-[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.8](PRUEBAS.md)
+[Pruebas de integración y controles](Pruebas/LEEME.txt) · [Resultados de la versión 1.9](PRUEBAS.md)
 
 Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas tus credenciales, tu configuración personal ni los códigos de autorización de Twitch.

@@ -12,6 +12,24 @@ static class Emotes {
         public string id {get;set;}
     }
     public static List<Parte> Partes(Mensaje m){
+        var nativas=Nativas(m);
+        if(m.Catalogos==null)return nativas;
+        var resultado=new List<Parte>();
+        foreach(var p in nativas){
+            if(p.id!=null){resultado.Add(p);continue;}
+            int inicio=0;
+            foreach(Match token in Regex.Matches(p.texto,@"\S+")){
+                string id=m.Catalogos.Buscar(token.Value);
+                if(id==null)continue;
+                if(token.Index>inicio)resultado.Add(new Parte{texto=p.texto.Substring(inicio,token.Index-inicio)});
+                resultado.Add(new Parte{texto=token.Value,id=id});
+                inicio=token.Index+token.Length;
+            }
+            if(inicio<p.texto.Length)resultado.Add(new Parte{texto=p.texto.Substring(inicio)});
+        }
+        return resultado;
+    }
+    static List<Parte> Nativas(Mensaje m){
         var partes=new List<Parte>();
         string texto=m.Texto??"";
         if(string.IsNullOrEmpty(m.Emotes)){
@@ -43,14 +61,23 @@ static class Emotes {
         if(cursor<texto.Length)partes.Add(new Parte{texto=texto.Substring(cursor)});
         return partes;
     }
-    static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=262144};
+    static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=2097152};
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
+    static bool Valida(byte[] b){
+        if(b.Length<24)return false;
+        int w,h;
+        if(b[0]==71 && b[1]==73 && b[2]==70){
+            w=b[6]+256*b[7];h=b[8]+256*b[9];
+        }else if(b[0]==137 && b[1]==80 && b[2]==78 && b[3]==71 && b[16]+b[17]+b[20]+b[21]==0){
+            w=b[18]*256+b[19];h=b[22]*256+b[23];
+        }else return false;
+        return w>0&&h>0&&w<=512&&h<=512;
+    }
     public static async Task<byte[]> Descargar(string id){
         await cupo.WaitAsync().ConfigureAwait(false);
         try{
-            string ruta=id.StartsWith("badge:")?"badges/v1/"+id.Substring(6)+"/2":"emoticons/v2/"+id+"/static/dark/1.0";
-            var b=await http.GetByteArrayAsync("https://static-cdn.jtvnw.net/"+ruta).ConfigureAwait(false);
-            return b.Length>8 && b[0]==137 && b[1]==80?b:null;
+            var b=await http.GetByteArrayAsync(Proveedores.Url(id)).ConfigureAwait(false);
+            return Valida(b)?b:null;
         }catch(Exception){return null;}finally{cupo.Release();}
     }
 }

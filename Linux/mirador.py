@@ -1,3 +1,6 @@
+import base64
+from PySide6.QtCore import QBuffer,QIODevice
+from PySide6.QtGui import QMovie,QImage
 import os, sys, json, time, html, re, subprocess, shutil
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QProcess, QSettings, QPoint, QMargins, QUrl, QLockFile, QStandardPaths
@@ -30,10 +33,36 @@ def layer_factory():
     app.layerComponent=component
     return component.create()
 
+class Icono:
+    def __init__(self, data, chat):
+        self.movie=None
+        if data.startswith(b"GIF"):
+            self.buffer=QBuffer()
+            self.buffer.setData(data)
+            self.buffer.open(QIODevice.ReadOnly)
+            self.movie=QMovie(self.buffer,b"gif")
+            self.movie.frameChanged.connect(chat.update_frame)
+        else:
+            self.image=QImage.fromData(data)
+
+    def frame(self):
+        if not self.movie:return self.image
+        if self.movie.state()==QMovie.NotRunning:self.movie.start()
+        elif self.movie.state()==QMovie.Paused:self.movie.setPaused(False)
+        return self.movie.currentImage()
+
+    def pause(self):
+        if self.movie and self.movie.state()==QMovie.Running:self.movie.setPaused(True)
+
+
 class Overlay(QWidget):
     def __init__(self,parent,chat):
         super().__init__()
         self.main=parent
+        self.playing=set()
+        self.frame_timer=QTimer(self)
+        self.frame_timer.setSingleShot(True)
+        self.frame_timer.timeout.connect(self.update)
         self.layer=None
         self.anchor=app.primaryScreen().availableGeometry().topLeft()
         self.chat=chat
@@ -115,6 +144,14 @@ class Overlay(QWidget):
         self.move(max(rect.left(),min(pos.x(),rect.right()+1-self.width())),
                   max(rect.top(),min(pos.y(),rect.bottom()+1-self.height())))
 
+    def update_frame(self, number):
+        if not self.frame_timer.isActive():self.frame_timer.start(24)
+
+    def hideEvent(self,event):
+        for icon in self.playing:icon.pause()
+        self.playing.clear()
+        super().hideEvent(event)
+
     def paintEvent(self,event):
         m=self.main
         p=QPainter(self)
@@ -129,17 +166,25 @@ class Overlay(QWidget):
                 p.drawRect(1,1,self.width()-2,self.height()-2)
                 for d in (7,13,19):p.drawLine(self.width()-d-3,self.height()-5,self.width()-5,self.height()-d-3)
             y=self.height()-(25 if self.edit else 6)
+            visible=set()
             for item in reversed(entries):
                 c=QColor(item["color"] or "#64efcd")
                 if not c.isValid() or c.lightness()<82:c=QColor("#64efcd")
                 doc=QTextDocument()
                 doc.setDocumentMargin(2)
                 doc.setTextWidth(self.width()-14)
-                parts=[]
-                for part in item.get("partes") or [{"texto":item["texto"]}]:
-                    icon=m.images.get(part.get("id"))
-                    parts.append('<img src="data:image/png;base64,%s" width="%d" height="%d">'%(icon,m.fontpx.value(),m.fontpx.value()) if icon else html.escape(part["texto"]))
-                badges="".join('<img src="data:image/png;base64,%s" width="%d" height="%d">'%(m.images[k],m.fontpx.value(),m.fontpx.value()) for k in (item.get("insignias") or [])[:8] if k in m.images)
+                def inline(key,fallback=""):
+                    icon=m.images.get(key)
+                    if not icon:return html.escape(fallback)
+                    frame=icon.frame()
+                    if frame.isNull():return html.escape(fallback)
+                    visible.add(icon)
+                    url=QUrl("emote:/"+key)
+                    doc.addResource(QTextDocument.ImageResource,url,frame)
+                    scale=min(m.fontpx.value()/frame.height(),3*m.fontpx.value()/frame.width())
+                    return '<img src="%s" width="%d" height="%d">'%(url.toString(),max(1,round(frame.width()*scale)),max(1,round(frame.height()*scale)))
+                parts=[inline(part.get("id"),part["texto"]) for part in item.get("partes") or [{"texto":item["texto"]}]]
+                badges="".join(inline(k) for k in (item.get("insignias") or [])[:8])
                 roles=badges+html.escape(item.get("roles") or "")
                 doc.setHtml('<div style="font-size:%dpx;font-weight:600;color:white;white-space:pre-wrap"><span style="color:#ffda50">%s</span><span style="color:%s">%s:</span> %s</div>'%(m.fontpx.value(),roles,c.name(),html.escape(item["nombre"]),"".join(parts)))
                 y-=doc.size().height()
@@ -155,6 +200,8 @@ class Overlay(QWidget):
                 doc.drawContents(p)
                 p.restore()
                 if y<=0:break
+            for icon in self.playing-visible:icon.pause()
+            self.playing=visible
         else:
             px=m.px.value()
             font=QFont("Sans Serif");font.setBold(True);font.setPixelSize(px)
@@ -182,7 +229,7 @@ class Mirador(QWidget, Perfiles):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 1.8")
+        self.setWindowTitle("Mirador 1.9")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -377,7 +424,7 @@ class Mirador(QWidget, Perfiles):
                 self.auth.setText("Autoriza en twitch.tv/activate · "+r["c"]);QDesktopServices.openUrl(QUrl(r["url"]))
             elif op=="error":self.auth.setText(r["s"])
             elif op=="imagen":
-                if r["bytes"]:self.images[r["id"]]=r["bytes"]
+                if r["bytes"]:self.images[r["id"]]=Icono(base64.b64decode(r["bytes"]),self.chat)
                 else:self.images.pop(r["id"],None)
                 self.chat.update()
             elif op=="chat":

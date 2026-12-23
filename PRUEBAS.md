@@ -1,3 +1,21 @@
+# Pruebas de Mirador 1.9
+
+## Emotes en Linux
+
+La prueba visual compara 16 capturas de la ventana del chat para cada proveedor con imágenes descargadas de sus CDN. Los valores indican cuántas capturas distintas se observaron. No son fotogramas por segundo.
+
+| Ejemplo | Wayland | X11 sobre XWayland |
+| --- | ---: | ---: |
+| Twitch · xqcSlam | 16 | 12 |
+| 7TV · SteerR | 14 | 14 |
+| BTTV · SourPls | 16 | 16 |
+| FFZ · majSKATE | 16 | 16 |
+| Control estático de FFZ | 1 | 1 |
+
+Los GIF se pausaron al salir del chat. La prueba del motor descargó los catálogos públicos y resolvió emotes globales y de canal, incluyendo coincidencias de nombres. Las imágenes se probaron con mensajes de ejemplo. También se recibieron tres mensajes del chat público, sin publicar en Twitch.
+
+Se repitieron las pruebas de movimiento, rueda, tamaño, perfiles y atajos de KDE, el simulador de OBS con reconexión, las respuestas simuladas de Twitch Helix, la cadencia y los eventos de moderación. El comprobador de Windows en Wine dibujó simultáneamente los cuatro emotes en movimiento.
+
 # Pruebas de Mirador 1.8
 
 En la VM de Windows 11 se guardaron Ctrl + Mayús + 6, 7, 8, 9 y 0 en un registro temporal. Se rechazaron tanto un atajo duplicado como uno ocupado. Las diez pulsaciones automatizadas cambiaron el perfil sin desactivar el juego de prueba sin bordes. Se comprobaron el orden de las ventanas y el destino del puntero en 60 de 60 muestras. En el chat se descargaron un emote y una insignia desde Twitch para un mensaje de prueba. El informe está en `Pruebas/Informe-1.8-VM.txt`. El SHA-256 de Mirador.exe es `440c30d843d84bfd262f2775eca10175dc000ff5303f2e815c4ee8042962eb01`.

@@ -9,6 +9,7 @@ using System.Collections.Generic;
 class Mensaje {
     public string Autor,Texto,Color,Id,Usuario,Emotes,Roles,Badges,Sala;
     public string[] Iconos=new string[0];
+    public Proveedores Catalogos;
     public DateTime Hora=DateTime.UtcNow;
 }
 static class Chat {
@@ -87,6 +88,13 @@ static class Chat {
     }
     public static async Task Escuchar(string canal,Action<string,Mensaje> recibir,CancellationToken ct){
         if(Canal.Nombre(canal)!=canal||canal=="")return;
+        var catalogos=new Proveedores(ct);
+        var globales=catalogos.Cargar("");
+        Task canalEmotes=null;
+        Action<string,Mensaje> enviar=(a,m)=>{
+            if(m!=null)m.Catalogos=catalogos;
+            recibir(a,m);
+        };
         int espera=3;
         while(!ct.IsCancellationRequested){
             try{
@@ -113,7 +121,16 @@ static class Chat {
                             foreach(var l in Encoding.UTF8.GetString(m.ToArray()).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
                                 if(l.StartsWith("PING "))await Escribir(ws,"PONG :tmi.twitch.tv",ct);
                                 else if(l.StartsWith(":tmi.twitch.tv RECONNECT")||l.StartsWith(":tmi.twitch.tv NOTICE *"))throw new IOException();
-                                else Procesar(l,canal,recibir);
+                                else{
+                                    if(canalEmotes==null && l.StartsWith("@")){
+                                        var sala=System.Text.RegularExpressions.Regex.Match(l,@"(?:^@|;)room-id=([0-9]+)(?:;| )");
+                                        if(sala.Success){
+                                            canalEmotes=catalogos.Cargar(sala.Groups[1].Value);
+                                            await Task.WhenAny(Task.WhenAll(globales,canalEmotes),Task.Delay(1200,ct)).ConfigureAwait(false);
+                                        }
+                                    }
+                                    Procesar(l,canal,enviar);
+                                }
                             }
                             espera=3;
                         }
