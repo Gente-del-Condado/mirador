@@ -108,8 +108,11 @@ Los emotes aparecen donde Twitch los marca. Si falta la imagen se
 conserva el texto. Las etiquetas doradas muestran los roles que envía
 Twitch, entre ellos CANAL, MOD, VIP, SUB, FUND, STAFF y PRIME. SUB 12m
 indica doce meses de suscripción. Un usuario puede tener varios roles.
-Con la sesión de Twitch conectada se consultan las insignias oficiales
-globales y del canal. Durante la primera carga se muestran las etiquetas.
+Los logos sustituyen las etiquetas en cuanto se descargan. Mirador usa
+Twitch Helix con sesión y el catálogo público de IVR como respaldo.
+IVR también aporta nombres de emotes globales de Twitch. Solo recibe el
+identificador público del canal. Los mensajes visibles se actualizan al
+terminar las descargas, incluso si llegaron antes que los catálogos.
 7TV, BetterTTV y FrankerFaceZ se activan al entrar al chat. Mirador envía
 el identificador público del canal para buscar sus emotes. Usa la grafía
 exacta y separa los nombres con espacios. Los emotes nativos tienen

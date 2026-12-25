@@ -35,11 +35,11 @@ En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre
 
 ## Chat de Twitch
 
-Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Con sesión de Twitch, también se solicitan las imágenes de las insignias globales y del canal. Mientras se carga el catálogo se muestran las etiquetas. Las imágenes se mantienen en una caché de 256 entradas. Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
+Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Las imágenes de las insignias sustituyen las etiquetas al cargarse y conservan la antigüedad de la suscripción. Mirador usa Helix con sesión y consulta el catálogo público de IVR si falta la sesión o falla Helix. Las imágenes se mantienen en una caché de 256 entradas. Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
 
 Además de Twitch, se consultan los catálogos globales y del canal de **7TV, BetterTTV y FrankerFaceZ**. Escribe el nombre exacto de cada emote, separado por espacios. Twitch tiene prioridad sobre los demás. Cuando hay coincidencias entre terceros, primero se buscan los del canal y luego los globales. Dentro de cada grupo el orden es 7TV, BTTV y FFZ.
 
-Al conectarse al chat, Mirador consulta los servicios externos con el identificador público del canal. No les envía el texto de los mensajes ni la sesión de Twitch. Los emotes se descargan cuando aparecen. Los catálogos se cargan al entrar al chat. Si un servicio tarda en responder, los primeros mensajes pueden conservar sus códigos en texto. No se incluyen las imágenes de los proveedores en los paquetes.
+Al conectarse al chat, Mirador consulta los servicios externos con el identificador público del canal. No les envía el texto de los mensajes ni la sesión de Twitch. Los emotes se descargan cuando aparecen. Los catálogos se cargan al entrar al chat. Al terminar la carga se actualizan los mensajes visibles. Los emotes globales de Twitch también se reconocen por nombre con el catálogo de IVR. No se incluyen las imágenes de los proveedores en los paquetes.
 
 ## Compilar
 

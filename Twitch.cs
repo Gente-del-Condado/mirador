@@ -142,28 +142,41 @@ sealed class Twitch {
         [DataMember] public string id {get;set;}
         [DataMember] public string image_url_2x {get;set;}
     }
-    // Solo se consulta el catálogo tras recibir el primer mensaje con insignias.
-    public async Task<Dictionary<string,string>> Insignias(string sala,CancellationToken ct){
-        var res=new Dictionary<string,string>();
-        if(!Conectado||!System.Text.RegularExpressions.Regex.IsMatch(sala??"","^[0-9]{1,24}$"))return res;
-        string token=acceso,cliente=id;
-        foreach(string ruta in new[]{"global","?broadcaster_id="+sala}){
+    async Task<Grupo[]> Grupos(string sala,bool global,CancellationToken ct){
+        // El respaldo público nunca recibe el token ni el Client ID.
+        for(int intento=Conectado?0:1;intento<=1;intento++){
+            bool oficial=intento==0;
+            string url=oficial?"https://api.twitch.tv/helix/chat/badges"+(global?"/global":"?broadcaster_id="+sala)
+                :"https://api.ivr.fi/v2/twitch/badges/"+(global?"global":"channel?id="+sala);
             try{
-                string url="https://api.twitch.tv/helix/chat/badges"+(ruta=="global"?"/":"")+ruta;
                 using(var req=new HttpRequestMessage(HttpMethod.Get,url)){
-                    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
-                    req.Headers.Add("Client-Id",cliente);
+                    if(oficial){
+                        req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",acceso);
+                        req.Headers.Add("Client-Id",id);
+                    }
                     using(var r=await http.SendAsync(req,ct).ConfigureAwait(false)){
                         if(!r.IsSuccessStatusCode)continue;
-                        var catalogo=Leer<Catalogo>(await r.Content.ReadAsStringAsync().ConfigureAwait(false));
-                        foreach(var grupo in catalogo.data)foreach(var v in grupo.versions){
-                            var match=System.Text.RegularExpressions.Regex.Match(v.image_url_2x??"",
-                                @"^https://static-cdn\.jtvnw\.net/badges/v1/([0-9a-fA-F-]{36})/2$");
-                            if(match.Success)res[grupo.set_id+"/"+v.id]="badge:"+match.Groups[1].Value;
-                        }
+                        var raw=await r.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var grupos=oficial?Leer<Catalogo>(raw).data:Leer<Grupo[]>(raw);
+                        if(grupos!=null)return grupos;
                     }
                 }
             }catch(Exception){if(ct.IsCancellationRequested)break;}
+        }
+        return new Grupo[0];
+    }
+    public async Task<Dictionary<string,string>> Insignias(string sala,CancellationToken ct){
+        var res=new Dictionary<string,string>();
+        if(!System.Text.RegularExpressions.Regex.IsMatch(sala??"","^[0-9]{1,24}$"))return res;
+        var listas=await Task.WhenAll(Grupos(sala,true,ct),Grupos(sala,false,ct)).ConfigureAwait(false);
+        foreach(var lista in listas)foreach(var grupo in lista){
+            if(grupo==null || grupo.versions==null)continue;
+            foreach(var v in grupo.versions){
+                if(v==null)continue;
+                var match=System.Text.RegularExpressions.Regex.Match(v.image_url_2x??"",
+                    @"^https://static-cdn\.jtvnw\.net/badges/v1/([0-9a-fA-F-]{36})/2$");
+                if(match.Success)res[grupo.set_id+"/"+v.id]="badge:"+match.Groups[1].Value;
+            }
         }
         return res;
     }

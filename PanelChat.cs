@@ -100,7 +100,7 @@ partial class Mirador {
         public void LeerPerfil(Microsoft.Win32.RegistryKey cfg){
             Location=new Point((int)cfg.GetValue("ChatX",32),(int)cfg.GetValue("ChatY",158));
             Size=new Size((int)cfg.GetValue("ChatW",420),(int)cfg.GetValue("ChatH",310));
-            letra=(int)cfg.GetValue("ChatPx",21);segundos=(int)cfg.GetValue("ChatTiempo",60);fondo=(int)cfg.GetValue("ChatFondo",0);
+            letra=(int)cfg.GetValue("ChatPx",21);segundos=(int)cfg.GetValue("ChatTiempo",60);fondo=Math.Max(0,Math.Min(100,(int)cfg.GetValue("ChatFondo",0)));
             sucio=true;
         }
         public PantallaChat(Mirador m){
@@ -133,13 +133,30 @@ partial class Mirador {
             };
             FormClosed+=(s,e)=>{timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
         }
-        public void Edicion(bool activa){editar=activa;UpdateStyles();Cursor=activa?Cursors.SizeAll:Cursors.Default;sucio=true;}
+        readonly Mensaje ejemplo=new Mensaje{
+            Autor="Mirador",Roles="[MOD] [SUB] ",Texto="Así se verá tu chat Kappa",Color="#67F5CA",
+            Iconos=new[]{"badge:3267646d-33f0-4b17-b3df-f923a41db1d0","badge:5d9f2208-5dd8-11e7-8513-2ff4adfae661"},
+            RolesIconos=new[]{"MOD","SUB"},Emotes="25:20-24"
+        };
+        public void Edicion(bool activa){
+            editar=activa;UpdateStyles();Cursor=activa?Cursors.SizeAll:Cursors.Default;sucio=true;
+            if(activa && mensajes.Count==0){
+                foreach(string id in ejemplo.Iconos)Descargar(id);
+                Descargar("25");
+            }
+        }
         public void Recibir(string accion,Mensaje m){
-            if(accion=="mensaje"){
-                if(!String.IsNullOrEmpty(m.Id)&&mensajes.Exists(x=>x.Id==m.Id))return;
+            if(accion=="mensaje" || accion=="actualizar"){
+                int fila=mensajes.FindIndex(x=>x.Id==m.Id);
+                if(accion=="actualizar"){
+                    if(fila<0)return;
+                    mensajes[fila]=m;
+                }else{
+                    if(!String.IsNullOrEmpty(m.Id)&&fila>=0)return;
+                    mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
+                }
                 foreach(string id in m.Iconos)Descargar(id);
                 foreach(var parte in Emotes.Partes(m))if(parte.id!=null)Descargar(parte.id);
-                mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
             }else if(accion=="quitar")mensajes.RemoveAll(x=>x.Id==m.Id);
             else if(accion=="borrar")mensajes.RemoveAll(x=>m.Usuario==""||x.Usuario==m.Usuario);
             sucio=true;
@@ -221,22 +238,28 @@ partial class Mirador {
                     g.SmoothingMode=SmoothingMode.AntiAlias;
                     if(editar)g.Clear(Color.FromArgb(175,63,38,110));
                     else if(mensajes.Count>0 && fondo>0)g.Clear(Color.FromArgb(fondo*255/100,0,0,0));
-                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{new Mensaje{Autor="Mirador",Roles="[MOD] [SUB] ",Texto="Así se verá tu chat",Color="#67F5CA"}}:mensajes;
+                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{ejemplo}:mensajes;
                     int y=size.Height-(editar?25:8);
                     for(int i=lista.Count-1;i>=0 && y>0;i--){
                         var m=lista[i];
                         var rangos=new List<CharacterRange>();var dibujos=new List<Icono>();
                         string prefijo="";
-                        foreach(string id in m.Iconos){
+                        string roles=m.Roles??"";
+                        for(int k=0;k<m.Iconos.Length;k++){
+                            string id=m.Iconos[k];
                             Icono icono;
                             if(dibujos.Count>=8||!iconos.TryGetValue(id,out icono)||icono==null)continue;
+                            if(k<m.RolesIconos.Length && m.RolesIconos[k]!="")
+                                roles=roles.Replace("["+m.RolesIconos[k]+"] ","");
+                            if(k<m.RolesIconos.Length && m.RolesIconos[k]=="SUB")roles=roles.Replace("[SUB ","[");
                             rangos.Add(new CharacterRange(prefijo.Length,4));dibujos.Add(icono);
                             prefijo+="\u00a0\u00a0\u00a0\u00a0";
                         }
-                        string nick=prefijo+m.Roles+m.Autor+": ";
+                        string nick=prefijo+roles+m.Autor+": ";
                         string texto=Preparar(m,nick,rangos,dibujos);
                         var caja=new SizeF(size.Width-18,100000);
                         using(var fmt=StringFormat.GenericTypographic){
+                        fmt.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
                         int alto=(int)Math.Ceiling(g.MeasureString(texto,font,caja,fmt).Height)+5;
                         y-=alto;
                         var rect=new RectangleF(9,y,caja.Width,alto+3);
@@ -250,9 +273,9 @@ partial class Mirador {
                             using(var pincel=new SolidBrush(color)){
                                 nombre.AddString(nick,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
                                 g.FillPath(pincel,nombre);
-                                if(!string.IsNullOrEmpty(m.Roles)){
+                                if(!string.IsNullOrEmpty(roles)){
                                     using(var insignias=new GraphicsPath()){
-                                        insignias.AddString(prefijo+m.Roles,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                                        insignias.AddString(prefijo+roles,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
                                         g.FillPath(Brushes.Gold,insignias);
                                     }
                                 }

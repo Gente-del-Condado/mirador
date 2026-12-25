@@ -23,6 +23,7 @@ sealed class Proveedores {
     }
     [DataContract] sealed class Lista {
         [DataMember] public Entrada[] emotes {get;set;}
+        [DataMember] public Entrada[] emoteList {get;set;}
         [DataMember] public Lista emote_set {get;set;}
         [DataMember] public Entrada[] channelEmotes {get;set;}
         [DataMember] public Entrada[] sharedEmotes {get;set;}
@@ -42,7 +43,7 @@ sealed class Proveedores {
     static readonly HttpClient http=new HttpClient(new HttpClientHandler{
         AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate
     }){Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=12582912};
-    readonly Dictionary<string,string>[] tablas=new Dictionary<string,string>[6];
+    readonly Dictionary<string,string>[] tablas=new Dictionary<string,string>[7];
     readonly object bloqueo=new object();
     readonly CancellationToken token;
     string sala;
@@ -56,6 +57,7 @@ sealed class Proveedores {
         int n=global?3:0;
         string ruta=global?"emotes/global":"users/twitch/"+id;
         return Task.WhenAll(
+            global?Leer(6,"https://api.ivr.fi/v2/twitch/emotes/sets?set_id=0"):Task.FromResult(0),
             Leer(n,"https://7tv.io/v3/"+(global?"emote-sets/global":ruta)),
             Leer(n+1,"https://api.betterttv.net/3/cached/"+ruta),
             Leer(n+2,"https://api.frankerfacez.com/v1/"+(global?"set/global":"room/id/"+id)));
@@ -75,14 +77,17 @@ sealed class Proveedores {
             if(lista==null)return;
             foreach(var e in lista){
                 if(e==null||!Regex.IsMatch(e.id??"","^[A-Za-z0-9_-]{1,80}$"))continue;
-                string nombre=n%3==0?e.name:e.code;
+                string nombre=n!=6 && n%3==0?e.name:e.code;
                 if(String.IsNullOrEmpty(nombre)||nombre.Length>100)continue;
-                string prefijo=n%3==0?(e.data!=null&&e.data.animated?"7gif:":"7png:"):n%3==1?"bttv:":"ffz:";
+                string prefijo=n==6?"":n%3==0?(e.data!=null&&e.data.animated?"7gif:":"7png:"):n%3==1?"bttv:":"ffz:";
                 res[nombre]=prefijo+e.id;
             }
         };
         using(var s=new MemoryStream(raw)){
-            if(n%3==2){
+            if(n==6){
+                foreach(var set in (Lista[])new DataContractJsonSerializer(typeof(Lista[])).ReadObject(s))
+                    agregar(set.emoteList);
+            }else if(n%3==2){
                 var opciones=new DataContractJsonSerializerSettings{UseSimpleDictionaryFormat=true};
                 var ffz=(FFZ)new DataContractJsonSerializer(typeof(FFZ),opciones).ReadObject(s);
                 foreach(var grupo in ffz.sets){

@@ -67,7 +67,7 @@ class Servicio {
                 if(parte.id!=null)_=cache.Pedir(parte.id,mostrar);
             if(m!=null)foreach(string id in m.Iconos)
                 _=cache.Pedir(id,mostrar);
-            Emitir(new{op="chat",accion,partes,insignias=m?.Iconos,roles=m?.Roles,nombre=m?.Autor,texto=m?.Texto,color=m?.Color,id=m?.Id,usuario=m?.Usuario});
+            Emitir(new{op="chat",accion,partes,insignias=m?.Iconos,rolesIconos=m?.RolesIconos,roles=m?.Roles,nombre=m?.Autor,texto=m?.Texto,color=m?.Color,id=m?.Id,usuario=m?.Usuario});
         },ct),ct);
     }
 }

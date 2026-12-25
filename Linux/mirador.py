@@ -184,8 +184,16 @@ class Overlay(QWidget):
                     scale=min(m.fontpx.value()/frame.height(),3*m.fontpx.value()/frame.width())
                     return '<img src="%s" width="%d" height="%d">'%(url.toString(),max(1,round(frame.width()*scale)),max(1,round(frame.height()*scale)))
                 parts=[inline(part.get("id"),part["texto"]) for part in item.get("partes") or [{"texto":item["texto"]}]]
-                badges="".join(inline(k) for k in (item.get("insignias") or [])[:8])
-                roles=badges+html.escape(item.get("roles") or "")
+                badges=""
+                roles=item.get("roles") or ""
+                labels=item.get("rolesIconos") or []
+                for i,key in enumerate((item.get("insignias") or [])[:8]):
+                    icon=inline(key)
+                    if icon and i<len(labels) and labels[i]:
+                        roles=roles.replace("["+labels[i]+"] ","")
+                        if labels[i]=="SUB":roles=roles.replace("[SUB ","[")
+                    badges+=icon
+                roles=badges+html.escape(roles)
                 doc.setHtml('<div style="font-size:%dpx;font-weight:600;color:white;white-space:pre-wrap"><span style="color:#ffda50">%s</span><span style="color:%s">%s:</span> %s</div>'%(m.fontpx.value(),roles,c.name(),html.escape(item["nombre"]),"".join(parts)))
                 y-=doc.size().height()
                 p.save();p.translate(7,y)
@@ -443,6 +451,11 @@ class Mirador(QWidget, Perfiles):
                 a=r["accion"]
                 if a=="mensaje":
                     r["t"]=time.monotonic();self.messages=(self.messages+[r])[-100:]
+                elif a=="actualizar":
+                    for item in self.messages:
+                        if item["id"]==r["id"]:
+                            item.update(r)
+                            break
                 elif a=="quitar":self.messages=[m for m in self.messages if m["id"]!=r["id"]]
                 elif a=="borrar":self.messages=[m for m in self.messages if r["usuario"] and m["usuario"]!=r["usuario"]]
                 else:self.chatstate.setText(a)

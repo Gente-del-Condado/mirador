@@ -61,7 +61,8 @@ static class Emotes {
         if(cursor<texto.Length)partes.Add(new Parte{texto=texto.Substring(cursor)});
         return partes;
     }
-    static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=2097152};
+    static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=2097152};
+    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.10");}
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
     static bool Valida(byte[] b){
         if(b.Length<24)return false;
@@ -76,9 +77,20 @@ static class Emotes {
     public static async Task<byte[]> Descargar(string id){
         await cupo.WaitAsync().ConfigureAwait(false);
         try{
-            var b=await http.GetByteArrayAsync(Proveedores.Url(id)).ConfigureAwait(false);
-            return Valida(b)?b:null;
-        }catch(Exception){return null;}finally{cupo.Release();}
+            string url=Proveedores.Url(id);
+            for(int intento=0;intento<2;intento++){
+                try{
+                    var b=await http.GetByteArrayAsync(url).ConfigureAwait(false);
+                    if(Valida(b))return b;
+                }catch(HttpRequestException){}catch(TaskCanceledException){}
+                if(intento==0){
+                    if(id.StartsWith("badge:"))url=url.Substring(0,url.Length-1)+"1";
+                    else if(!id.Contains(":"))url=url.Replace("/default/dark/1.0","/static/dark/2.0");
+                    await Task.Delay(250).ConfigureAwait(false);
+                }
+            }
+            return null;
+        }finally{cupo.Release();}
     }
 }
 
