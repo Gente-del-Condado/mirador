@@ -63,7 +63,7 @@ static class Emotes {
         return partes;
     }
     static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=2097152};
-    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.1");}
+    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.2");}
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
     internal static bool Valida(byte[] b){
         if(b.Length<24)return false;
@@ -76,7 +76,7 @@ static class Emotes {
         return w>0&&h>0&&w<=512&&h<=512;
     }
     static readonly DiscoImagenes disco=new DiscoImagenes(DiscoImagenes.Ruta());
-    public static int Limpiar(){return disco.Limpiar();}
+    public static int Limpiar(){Proveedores.Limpiar();return disco.Limpiar();}
     public static Task<byte[]> Descargar(string id){return Obtener(id,CancellationToken.None);}
     public static async Task<byte[]> Obtener(string id,CancellationToken ct){
         await cupo.WaitAsync(ct).ConfigureAwait(false);

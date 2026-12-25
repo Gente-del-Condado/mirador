@@ -30,6 +30,7 @@ sealed class Obs : IDisposable {
     bool deteniendo;
     string info="";
     bool Ver(string k){return Array.IndexOf(campos,k)>=0;}
+    string ultimoAviso;
     void Avisos(){
         if(detalle==null)return;
         var lista=new List<string>();
@@ -37,7 +38,8 @@ sealed class Obs : IDisposable {
         if(Ver("avisorec")&&avisoHasta>DateTime.UtcNow)lista.Add("GRABACIÓN INTERRUMPIDA");
         if(live=="reconnecting")lista.Add("RECONECTANDO");
         if(info!="")lista.Add(info);
-        detalle(string.Join("   ·   ",lista));
+        string nuevo=string.Join("   ·   ",lista);
+        if(nuevo!=ultimoAviso){detalle(nuevo);ultimoAviso=nuevo;}
     }
     void Grabacion(XElement datos){
         string antes=rec;

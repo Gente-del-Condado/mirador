@@ -188,9 +188,12 @@ class Overlay(QWidget):
         self.frame_timer.stop()
         super().hideEvent(event)
 
-    def draw_row(self,p,doc,item,st):
+    def highlighted(self,item,st):
         m=self.main
-        if st["menciones"] and any(name and re.search(r"(?<!\w)@?"+re.escape(name)+r"(?!\w)",item["texto"],re.I) for name in (m.channel.text(),st["usuario"])):
+        return st["menciones"] and any(name and re.search(r"(?<!\w)@?"+re.escape(name)+r"(?!\w)",item["texto"],re.I) for name in (m.channel.text(),st["usuario"]))
+
+    def draw_row(self,p,doc,item,st):
+        if self.highlighted(item,st):
             p.fillRect(0,0,int(doc.size().width()),int(doc.size().height()),QColor(115,79,180,145))
         if st["contorno"] or st["sombra"]:
             from PySide6.QtGui import QAbstractTextDocumentLayout,QPalette,QTextCursor,QTextCharFormat
@@ -289,6 +292,8 @@ class Overlay(QWidget):
                 if cost<=budget and not fading and p.opacity()==1.0:
                     budget-=cost
                     if cached_layer is None:
+                        if doc.blockCount()==1 and doc.begin().text().replace("\ufffc","").isascii() and not self.highlighted(item,st):
+                            width=min(width,ceil(doc.idealWidth())+10)
                         image=QImage(ceil(width*ratio),ceil(height*ratio),QImage.Format_ARGB32_Premultiplied)
                         image.setDevicePixelRatio(ratio)
                         image.fill(Qt.transparent)
@@ -383,7 +388,7 @@ class Mirador(QWidget, Perfiles, Estudio):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 2.1")
+        self.setWindowTitle("Mirador 2.2")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -393,7 +398,7 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.proc=QProcess(self)
         self.proc.readyReadStandardOutput.connect(self.read)
         self.proc.errorOccurred.connect(self.process_error)
-        self.cycle=0
+        self.cycle=0;self.generations={}
         self.stopping=False
         self.retry=QTimer(self)
         self.retry.setSingleShot(True)
@@ -548,6 +553,7 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.layers=QTimer(self);self.layers.setInterval(350)
         self.layers.timeout.connect(self.raise_layers)
         if not self.layerFactory:self.layers.start()
+        self.batch=QTimer(self);self.batch.setSingleShot(True);self.batch.timeout.connect(self.flush_chat)
         self.timer=QTimer(self);self.timer.timeout.connect(self.expire);self.timer.setSingleShot(True)
         self.seconds.valueChanged.connect(self.expire)
         self.session=secret("twitch") if self.cfg.value("sesion")=="1" else ""
@@ -601,10 +607,26 @@ class Mirador(QWidget, Perfiles, Estudio):
             params,pwd=self.active_settings
             self.activate_service(params,pwd)
         if self.delay>1:self.status.setText("Reconectando el servicio…")
-    def activate_service(self,params,pwd):
-        # Descarta las respuestas que quedaron en la tubería del canal anterior.
+    def activate_service(self,params,pwd,previous=None):
         self.cycle+=1
-        self.send(op="activar",ciclo=str(self.cycle),clave=pwd,**params)
+        old=previous[0] if previous else {}
+        for op,keys in (("chat",("canal","chat")),("vista",("canal","intervalo")),("obs",("fuente","puerto","extras"))):
+            if all(old.get(k)==params[k] for k in keys) and (op!="obs" or previous[1]==pwd):continue
+            self.generations[op]=str(self.cycle)
+            if op=="chat":
+                if previous:self.messages.clear()
+                self.images.clear();self.batch.stop()
+                self.chatstate.setText("Conectando…" if params["chat"]=="1" else "Desactivado")
+            elif op=="vista":
+                if old.get("canal")!=params["canal"]:self.number="…";self.history.clear()
+            else:
+                self.details="";self.mute=None;self.rec=self.live="unknown"
+                self.obs.setText("Conectando…" if params["fuente"] else "Desactivado")
+        self.send(op="activar",ciclo=str(self.cycle),clave=pwd,**params,
+                  **{"ciclo"+k.title():v for k,v in self.generations.items()})
+    def flush_chat(self):
+        self.expire()
+        self.chat.update()
     def process_error(self,error):
         if error==QProcess.FailedToStart:self.offline()
     def offline(self):
@@ -623,7 +645,7 @@ class Mirador(QWidget, Perfiles, Estudio):
         c=QColorDialog.getColor(self.color,self)
         if c.isValid():self.color=c;self.counter.update()
     def source_change(self):
-        self.mute=None;self.rec=self.live="unknown";self.layout_windows()
+        self.layout_windows()
     def outputs(self):
         st=self.style_values
         return [row for row in (("grabacion","REC",self.rec,"#ff3c4a"),("directo","LIVE",self.live,"#2bee80"))
@@ -694,16 +716,14 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.save_games()
         pwd=self.password.text()
         if self.active_settings!=(params,pwd):
+            previous=self.active_settings
             self.active_settings=(params,pwd)
             if pwd!=getattr(self,"saved_pwd",""):
                 self.saved_pwd=pwd
                 saved=secret("obs",pwd)
                 self.cfg.setValue("clave","1" if saved and pwd else "0")
                 if pwd and not saved:self.tray.showMessage("Mirador","Contraseña de OBS solo en memoria.")
-            self.details="";self.number="…";self.mute=None;self.rec=self.live="unknown";self.messages.clear();self.history.clear();self.images.clear();self.timer.stop()
-            self.chatstate.setText("Conectando…" if params["chat"]=="1" else "Desactivado")
-            self.obs.setText("Conectando…" if params["fuente"] else "Desactivado")
-            self.activate_service(params,pwd)
+            self.activate_service(params,pwd,previous)
         self.expire()
         self.layout_windows()
         self.counter.mode(False);self.chat.mode(False);self.raise_layers()
@@ -730,8 +750,10 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.event_log.setText("Incidencias recientes\n"+"\n".join(self.events))
     def update_status(self):
         self.service_status.setText("Twitch · "+self.auth.text()+"\nChat · "+(self.chatstate.text() or "Desactivado")+"\nOBS · "+self.obs.text())
-    def read(self):
-        for _ in range(64):
+    def read(self,draining=False):
+        deadline=time.monotonic()+.005
+        for index_read in range(1024 if draining else 64):
+            if index_read and not index_read%64 and time.monotonic()>=deadline:break
             if not self.proc.canReadLine():
                 if self.isVisible():self.update_status()
                 return
@@ -740,7 +762,9 @@ class Mirador(QWidget, Perfiles, Estudio):
                 op=r["op"]
             except (ValueError,KeyError,TypeError):
                 continue
-            if "ciclo" in r and r["ciclo"]!=str(self.cycle):continue
+            if "ciclo" in r:
+                group="chat" if op=="imagen" else "obs" if op=="datos" else op
+                if self.retry.isActive() or r["ciclo"]!=self.generations.get(group,str(self.cycle)):continue
             if op=="vista":
                 if self.number!=r["valor"]:
                     self.number=r["valor"];self.layout_windows()
@@ -781,11 +805,12 @@ class Mirador(QWidget, Perfiles, Estudio):
             elif op=="imagen":
                 if r["bytes"]:self.images[r["id"]]=Icono(base64.b64decode(r["bytes"]),self.chat)
                 else:self.images.pop(r["id"],None)
-                self.chat.update()
+                if not self.batch.isActive():self.batch.start(16)
             elif op=="chat":
                 a=r["accion"]
                 if a=="mensaje":
-                    r["t"]=time.monotonic();self.messages=(self.messages+[r])[-100:]
+                    r["t"]=time.monotonic();self.messages.append(r)
+                    if len(self.messages)>100:del self.messages[:-100]
                 elif a=="actualizar":
                     for index,item in enumerate(self.messages):
                         if item["id"]==r["id"]:
@@ -796,9 +821,8 @@ class Mirador(QWidget, Perfiles, Estudio):
                 else:
                     if a.startswith("Desconectado"):self.incident("Se perdió la conexión del chat")
                     self.chatstate.setText(a)
-                self.expire()
-                self.chat.update()
-        if self.proc.canReadLine():QTimer.singleShot(0,self.read)
+                if not self.batch.isActive():self.batch.start(16)
+        if self.proc.canReadLine():QTimer.singleShot(0,lambda:self.read(True))
 
 if __name__=="__main__":
     app=QApplication(sys.argv);app.setDesktopFileName("mirador");app.setApplicationName("mirador");app.setQuitOnLastWindowClosed(False)

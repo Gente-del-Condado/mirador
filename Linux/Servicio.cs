@@ -33,12 +33,12 @@ class Servicio {
                     case "olvidar":
                         login.Cancel();await twitch.Olvidar();break;
                     case "activar":
-                        trabajo.Cancel();trabajo=new CancellationTokenSource();
-                        Lanzar(a,trabajo.Token);break;
+                        Lanzar(a);break;
                 }
             }catch(Exception){Emitir(new{op="error",s="Revisa los ajustes."});}
         }
         trabajo.Cancel();login.Cancel();
+        foreach(var c in canales.Values)c.Cancel();
     }
     static async Task Comprobar(bool descargar){
         var texto=await Servicios.Comprobar(descargar,false);
@@ -56,22 +56,45 @@ class Servicio {
             Emitir(new{op="conectado"});
         }catch(Exception){if(!ct.IsCancellationRequested)Emitir(new{op="error",s="Twitch no pudo autorizar la sesión. Comprueba el Client ID."});}
     }
-    static void Lanzar(Dictionary<string,string> a,CancellationToken ct){
-        string ciclo;
-        a.TryGetValue("ciclo",out ciclo);
+    static readonly Dictionary<string,CancellationTokenSource> canales=new Dictionary<string,CancellationTokenSource>();
+    static readonly Dictionary<string,string> ciclos=new Dictionary<string,string>();
+    static bool mantenimiento;
+    static void Lanzar(Dictionary<string,string> a){
         string canal=Canal.Nombre(a["canal"]);
         if(canal=="")return;
-        _=Sondeo.Ejecutar(int.Parse(a["intervalo"])*1000,ct,t=>Canal.Consultar(canal,t,twitch),
-            (hora,r)=>{if(!ct.IsCancellationRequested)Emitir(new{op="vista",ciclo,valor=r.Item1,detalle=r.Item2});});
-        _=Task.Run(async()=>{while(!ct.IsCancellationRequested){await Task.Delay(60000,ct);await twitch.Mantener();}},ct);
-        string extras; a.TryGetValue("extras",out extras);
-        if(a["fuente"]!="")_=Obs.Vigilar(int.Parse(a["puerto"]),a["clave"],a["fuente"],
-            (mute,estado,rec,live)=>{if(!ct.IsCancellationRequested)Emitir(new{op="obs",ciclo,mute,estado,rec,live});},ct,extras,texto=>{if(!ct.IsCancellationRequested)Emitir(new{op="datos",ciclo,texto});});
+        if(!mantenimiento){
+            mantenimiento=true;
+            var token=trabajo.Token;
+            _=Task.Run(async()=>{while(!token.IsCancellationRequested){await Task.Delay(60000,token);await twitch.Mantener();}},token);
+        }
+        foreach(string grupo in new[]{"Vista","Obs","Chat"}){
+            string ciclo=a.GetValueOrDefault("ciclo"+grupo,a.GetValueOrDefault("ciclo"));
+            if(ciclo!=null && ciclos.GetValueOrDefault(grupo)==ciclo)continue;
+            if(canales.TryGetValue(grupo,out var anterior))anterior.Cancel();
+            ciclos[grupo]=ciclo;
+            var nuevo=canales[grupo]=new CancellationTokenSource();
+            var ct=nuevo.Token;
+            if(grupo=="Vista"){
+                _=Sondeo.Ejecutar(int.Parse(a["intervalo"])*1000,ct,t=>Canal.Consultar(canal,t,twitch),
+                    (hora,r)=>{if(!ct.IsCancellationRequested)Emitir(new{op="vista",ciclo,valor=r.Item1,detalle=r.Item2});});
+            }else if(grupo=="Obs" && a["fuente"]!=""){
+                string extras=a.GetValueOrDefault("extras");
+                (bool?,string,string,string)? ultimo=null;
+                _=Obs.Vigilar(int.Parse(a["puerto"]),a["clave"],a["fuente"],
+                    (mute,estado,rec,live)=>{
+                        if(ct.IsCancellationRequested || ultimo==(mute,estado,rec,live))return;
+                        ultimo=(mute,estado,rec,live);
+                        Emitir(new{op="obs",ciclo,mute,estado,rec,live});
+                    },ct,extras,texto=>{if(!ct.IsCancellationRequested)Emitir(new{op="datos",ciclo,texto});});
+            }else if(grupo=="Chat" && a["chat"]=="1")IniciarChat(canal,ciclo,ct);
+        }
+    }
+    static void IniciarChat(string canal,string ciclo,CancellationToken ct){
         var cache=new CacheChat(ct:ct);
         Action<string,byte[]> mostrar=(id,bytes)=>{
             if(!ct.IsCancellationRequested)Emitir(new{op="imagen",ciclo,id,bytes});
         };
-        if(a["chat"]=="1")_=Chat.Escuchar(canal,Chat.ConInsignias(twitch,(accion,m)=>{
+        _=Chat.Escuchar(canal,Chat.ConInsignias(twitch,(accion,m)=>{
             if(ct.IsCancellationRequested)return;
             var partes=m==null?null:Emotes.Partes(m);
             if(partes!=null)foreach(var parte in partes)

@@ -80,21 +80,23 @@ partial class Mirador {
             }
         }
     }
-    readonly Timer juegos=new Timer{Interval=1000};
+    bool detectarJuegos;
+    uint ultimoPid;
     string juegoActual="";
     static string Normalizar(string t){
         t=t.Trim().ToLowerInvariant();
         return t.EndsWith(".exe")?t.Substring(0,t.Length-4):t;
     }
-    void DetectarJuego(){
+    void DetectarJuego(uint pid){
         if(editar||ajustesChat!=null||ajustesObs!=null||nombrando)return;
-        uint pid;
-        if(GetWindowThreadProcessId(GetForegroundWindow(),out pid)==0)return;
+        if(pid==0)return;
+        if(pid==ultimoPid)return;
         string nombre;
         try{
             using(var app=System.Diagnostics.Process.GetProcessById((int)pid))
                 nombre=Normalizar(app.ProcessName);
         }catch(ArgumentException){return;}catch(InvalidOperationException){return;}catch(System.ComponentModel.Win32Exception){return;}
+        ultimoPid=pid;
         if(nombre==""||nombre=="mirador"||nombre==juegoActual)return;
         juegoActual=nombre;
         int target=(int)cfg.GetValue("Escritorio",0);
@@ -103,7 +105,7 @@ partial class Mirador {
         if(target>=1&&target<=5)CambiarPerfil(target);
     }
     Action Juegos(FlowLayoutPanel p){
-        var activo=new CheckBox{Text="Detectar el juego en primer plano",Checked=juegos.Enabled,Width=370,Height=34};
+        var activo=new CheckBox{Text="Detectar el juego en primer plano",Checked=detectarJuegos,Width=370,Height=34};
         p.Controls.Add(activo);
         var reglas=new List<TextBox>();
         for(int i=1;i<=5;i++){
@@ -117,7 +119,7 @@ partial class Mirador {
             cfg.SetValue("Automatico",activo.Checked?1:0);
             cfg.SetValue("Escritorio",(int)otro.Value);
             for(int i=1;i<=5;i++)cfg.SetValue("Juego"+i,reglas[i-1].Text);
-            juegoActual="";juegos.Enabled=activo.Checked;
+            ultimoPid=0;juegoActual="";detectarJuegos=activo.Checked;
         };
     }
     static readonly List<string[]> basicos=Esquema("perfil.txt");
@@ -203,7 +205,7 @@ partial class Mirador {
         if(ajustesChat!=null){ajustesChat.Activate();return;}
         var pos=Location;int px=pixels;Color old=tinta;
         editar=true;UpdateStyles();Cursor=Cursors.SizeAll;Pintar();
-        var f=ajustes=new Form{Text="Mirador 2.1   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
+        var f=ajustes=new Form{Text="Mirador 2.2   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(678,580),
             AutoScaleDimensions=new SizeF(96,96),AutoScaleMode=AutoScaleMode.Dpi,
             BackColor=fondoPanel,ForeColor=Color.White};

@@ -62,14 +62,101 @@ sealed class Proveedores {
             Leer(n+1,"https://api.betterttv.net/3/cached/"+ruta),
             Leer(n+2,"https://api.frankerfacez.com/v1/"+(global?"set/global":"room/id/"+id)));
     }
+    // Guardar únicamente la tabla de nombres e identificadores, nunca las
+    // respuestas completas de los proveedores ni las conversaciones.
+    static readonly object disco=new object();
+    static string Carpeta(){
+        var raiz=DiscoImagenes.Ruta();
+        return raiz==null?null:Path.Combine(raiz,"catalogos");
+    }
+    static string Archivo(string url){
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            var nombre=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(url))).Replace("-","");
+            return Path.Combine(Carpeta(),nombre+".cat");
+        }
+    }
+    static bool Propio(FileInfo f){return Regex.IsMatch(f.Name,"^[A-F0-9]{64}\\.cat$");}
+    public static void Limpiar(){
+        lock(disco){
+            var dir=Carpeta();
+            if(!Directory.Exists(dir))return;
+            foreach(var f in new DirectoryInfo(dir).GetFiles("*.cat"))if(Propio(f))f.Delete();
+        }
+    }
+    internal bool Recuperar(int n,string url,TimeSpan edad){
+        try{
+            byte[] b;
+            lock(disco){
+                var f=new FileInfo(Archivo(url));
+                if(!f.Exists||f.Length>2097152||f.Length<36||DateTime.UtcNow-f.LastWriteTimeUtc>edad)return false;
+                b=File.ReadAllBytes(f.FullName);
+            }
+            var tabla=new Dictionary<string,string>(StringComparer.Ordinal);
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+            using(var r=new BinaryReader(new MemoryStream(b))){
+                var firma=r.ReadBytes(32);
+                if(!System.Linq.Enumerable.SequenceEqual(firma,sha.ComputeHash(b,32,b.Length-32)))return false;
+                int count=r.ReadInt32();
+                if(count<1||count>50000)return false;
+                for(int i=0;i<count;i++){
+                    var nombre=r.ReadString();var clave=r.ReadString();
+                    if(nombre.Length>100||!Regex.IsMatch(clave,@"^(?:(?:7gif|7png|ffz|ffzgif|bttv):)?[a-zA-Z0-9_-]{1,80}$"))return false;
+                    tabla[nombre]=clave;
+                }
+            }
+            lock(bloqueo)tablas[n]=tabla;
+            return true;
+        }catch(Exception){return false;}
+    }
+    internal void Guardar(int n,string url){
+        try{
+            Dictionary<string,string> tabla;
+            lock(bloqueo)tabla=tablas[n];
+            if(tabla==null||tabla.Count==0)return;
+            using(var buffer=new MemoryStream())
+            using(var w=new BinaryWriter(buffer)){
+                w.Write(tabla.Count);
+                foreach(var par in tabla){w.Write(par.Key);w.Write(par.Value);}
+                if(buffer.Length>2097152-32)return;
+                lock(disco){
+                    var dir=Directory.CreateDirectory(Carpeta());
+                    var destino=Archivo(url);
+                    var tmp=destino+"."+Guid.NewGuid().ToString("N")+".tmp";
+                    try{
+                        using(var sha=System.Security.Cryptography.SHA256.Create())
+                        using(var f=File.Open(tmp,FileMode.CreateNew,FileAccess.Write)){
+                            var suma=sha.ComputeHash(buffer.GetBuffer(),0,(int)buffer.Length);
+                            f.Write(suma,0,suma.Length);
+                            buffer.Position=0;buffer.CopyTo(f);
+                        }
+                        if(File.Exists(destino))File.Replace(tmp,destino,null);
+                        else File.Move(tmp,destino);
+                    }finally{if(File.Exists(tmp))File.Delete(tmp);}
+                    long usados=0;
+                    var archivos=dir.GetFiles("*.cat");
+                    Array.Sort(archivos,(a,b)=>b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                    int cantidad=0;
+                    foreach(var f in archivos){
+                        if(!Propio(f))continue;
+                        if(++cantidad>128||f.LastWriteTimeUtc<DateTime.UtcNow.AddDays(-7)||usados+f.Length>16777216)f.Delete();
+                        else usados+=f.Length;
+                    }
+                }
+            }
+        }catch(Exception){/* El catálogo en memoria sigue funcionando sin disco. */}
+    }
     async Task Leer(int n,string url){
         try{
+            if(await Task.Run(()=>Recuperar(n,url,TimeSpan.FromMinutes(10)),token).ConfigureAwait(false))return;
             using(var r=await http.GetAsync(url,token).ConfigureAwait(false)){
-                if(!r.IsSuccessStatusCode)return;
+                if(r.StatusCode==HttpStatusCode.NotFound)return;
+                r.EnsureSuccessStatusCode();
                 byte[] raw=await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                await Task.Run(()=>Importar(n,raw),token).ConfigureAwait(false);
+                await Task.Run(()=>{Importar(n,raw);Guardar(n,url);},token).ConfigureAwait(false);
             }
-        }catch(Exception){/* Si un catálogo falla, sus códigos se mantienen como texto. */}
+        }catch(Exception){
+            if(!token.IsCancellationRequested)await Task.Run(()=>Recuperar(n,url,TimeSpan.FromDays(7))).ConfigureAwait(false);
+        }
     }
     public void Importar(int n,byte[] raw){
         var res=new Dictionary<string,string>(StringComparer.Ordinal);

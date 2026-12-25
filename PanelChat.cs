@@ -19,11 +19,31 @@ partial class Mirador {
         lector=new System.Threading.CancellationTokenSource();
         var ct=lector.Token;
         string nombre=canal;
-        System.Threading.Tasks.Task.Run(()=>Chat.Escuchar(nombre,Chat.ConInsignias(twitch,(accion,m)=>ui.Post(_=>{
-            if(ct.IsCancellationRequested||IsDisposed)return;
-            if(m==null)estadoChat=accion;
-            else chat.Recibir(accion,m);
-        },null),ct),ct));
+        var cola=new Queue<KeyValuePair<string,Mensaje>>();
+        bool enviado=false;
+        System.Threading.SendOrPostCallback entregar=null;
+        entregar=_=>{
+            for(int i=0;i<64;i++){
+                KeyValuePair<string,Mensaje> dato;
+                lock(cola){
+                    if(ct.IsCancellationRequested||IsDisposed){cola.Clear();return;}
+                    if(cola.Count==0){enviado=false;return;}
+                    dato=cola.Dequeue();
+                }
+                if(dato.Value==null)estadoChat=dato.Key;
+                else chat.Recibir(dato.Key,dato.Value);
+            }
+            ui.Post(entregar,null);
+        };
+        System.Threading.Tasks.Task.Run(()=>Chat.Escuchar(nombre,Chat.ConInsignias(twitch,(accion,m)=>{
+            lock(cola){
+                if(ct.IsCancellationRequested)return;
+                cola.Enqueue(new KeyValuePair<string,Mensaje>(accion,m));
+                if(enviado)return;
+                enviado=true;
+            }
+            ui.Post(entregar,null);
+        },ct),ct));
     }
     void AjustarChat(){
         if(ajustes!=null&&seccionChat!=null){seccionChat();ajustes.Activate();return;}

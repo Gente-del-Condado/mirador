@@ -164,7 +164,9 @@ class Estudio:
         self.game_status.setWordWrap(True)
         form.addRow(self.game_status)
         self.focus_timer=QTimer(self)
-        self.focus_timer.setInterval(1100)
+        self.focus_timer.setSingleShot(True)
+        self.focus_timer.setInterval(50)
+        self.watcher=None
         self.focus_timer.timeout.connect(self.poll_focus)
         self.focus=None
         self.last_game=None
@@ -177,23 +179,47 @@ class Estudio:
         if not self.auto_game.isChecked():
             self.stop_games()
             return
-        if not self.focus_timer.isActive():
+        if not self.focus and not self.watcher and not self.focus_timer.isActive():
             if self.layerFactory or __import__("os").getenv("WAYLAND_DISPLAY"):
                 try:self.focus=KWinFocus(self)
                 except RuntimeError:
                     self.game_status.setText("Detección no disponible en este escritorio. Usa los atajos.")
                     return
-            self.focus_timer.start()
+            else:
+                from PySide6.QtCore import QProcess
+                self.watcher=QProcess(self)
+                self.watcher.readyReadStandardOutput.connect(self.focus_changed)
+                self.watcher.finished.connect(self.focus_failed)
+                self.watcher.errorOccurred.connect(self.focus_failed)
+                self.watcher.start("xprop",["-root","-spy","_NET_ACTIVE_WINDOW"])
             self.game_status.setText("Detección activa")
+        if self.focus or self.watcher:self.focus_timer.start(50)
+
+    def focus_changed(self):
+        if not self.watcher:return
+        self.watcher.readAllStandardOutput()
+        self.focus_timer.start(50)
+
+    def focus_failed(self,*args):
+        if self.watcher and self.watcher is self.sender():
+            self.watcher.deleteLater()
+            self.watcher=None
+            self.game_status.setText("X11 requiere xprop para leer la aplicación activa.")
+            self.focus_timer.start(1100)
 
     def stop_games(self):
         self.focus_timer.stop()
+        if self.watcher:
+            watcher,self.watcher=self.watcher,None
+            watcher.kill();watcher.waitForFinished(250);watcher.deleteLater()
         if self.focus:self.focus.close()
         self.focus=None
         self.last_game=None
         self.game_status.clear()
 
     def poll_focus(self):
+        if not self.auto_game.isChecked():return
+        if not self.watcher and not self.focus:self.focus_timer.start(1100)
         if self.counter.edit:return
         if self.focus:self.detect_game(self.current_game)
         else:
@@ -248,6 +274,7 @@ class KWinFocus(QObject):
     @Slot(str)
     def activated(self,name):
         self.owner.current_game=name[:200]
+        self.owner.focus_timer.start(50)
 
     def close(self):
         self.api.call("unloadScript",self.service)

@@ -1,4 +1,4 @@
-MIRADOR  |  Windows y Linux 2.1
+MIRADOR  |  Windows y Linux 2.2
 
 NOVEDADES Y PRIMEROS PASOS
 Abre General, escribe el canal y elige Guardar y bloquear. En Superposición

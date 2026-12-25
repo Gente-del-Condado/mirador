@@ -47,7 +47,7 @@ partial class Mirador {
     }
     void ConfigurarObs(){
         if(ajustesObs!=null){ajustesObs.Activate();return;}
-        var f=ajustesObs=new Form{Text="Mirador 2.1   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
+        var f=ajustesObs=new Form{Text="Mirador 2.2   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(460,430),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};

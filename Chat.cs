@@ -173,7 +173,7 @@ static class Chat {
                                 if(r.MessageType!=WebSocketMessageType.Text || m.Length+r.Count>1048576)throw new IOException();
                                 m.Write(bytes,0,r.Count);if(r.EndOfMessage)break;
                             }
-                            foreach(var l in Encoding.UTF8.GetString(m.ToArray()).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+                            foreach(var l in Encoding.UTF8.GetString(m.GetBuffer(),0,(int)m.Length).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
                                 if(l.StartsWith("PING "))await Escribir(ws,"PONG :tmi.twitch.tv",ct);
                                 else if(l.StartsWith(":tmi.twitch.tv RECONNECT")||l.StartsWith(":tmi.twitch.tv NOTICE *"))throw new IOException();
                                 else{
