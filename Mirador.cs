@@ -151,7 +151,7 @@ partial class Mirador : Form {
     int consultas;
     void Diagnostico(){
         if(panel!=null){panel.Activate();return;}
-        var f=panel=new Form{Text="Mirador 2.0 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
+        var f=panel=new Form{Text="Mirador 2.1 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(490,524),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
         var resumen=new Label{Dock=DockStyle.Fill,Padding=new Padding(18),AutoEllipsis=true};
@@ -185,7 +185,8 @@ partial class Mirador : Form {
                 DateTime fin=DateTime.Now;
                 ui.Post(_=>{
                     if(token.IsCancellationRequested || IsDisposed)return;
-                    if(consultas==0 || valor!=lectura.Item1)desde=fin.ToString("HH:mm:ss");
+                    bool cambio=consultas==0 || valor!=lectura.Item1;
+                    if(cambio)desde=fin.ToString("HH:mm:ss");
                     consultas++;ultima=fin;
                     valor=lectura.Item1;
                     string fuente=lectura.Item2.StartsWith("Twitch Helix")?"Twitch Helix":valor=="?"?"Error":lectura.Item2.Contains("IVR ·")?"IVR":"DecAPI";
@@ -193,7 +194,7 @@ partial class Mirador : Form {
                     historial.Insert(0,inicio.ToString("HH:mm:ss")+" → "+fin.ToString("HH:mm:ss")+"     "+fuente+"   "+valor);
                     if(historial.Count>8)historial.RemoveAt(8);
                     tray.Text="Mirador · "+nombre+" · "+(valor=="?"?"Ver diagnóstico":valor=="—"?"Sin directo":valor);
-                    Pintar();
+                    if(cambio)Pintar();
                 },null);
             }));
     }

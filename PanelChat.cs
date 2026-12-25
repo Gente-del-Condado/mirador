@@ -125,7 +125,7 @@ partial class Mirador {
             AutoScaleMode=AutoScaleMode.None;
             LeerPerfil(cfg);
             Shown+=(s,e)=>SetWindowDisplayAffinity(Handle,0x11);
-            VisibleChanged+=(s,e)=>{if(Visible)sucio=true;else timer.Stop();};
+            VisibleChanged+=(s,e)=>{if(Visible)sucio=true;else{timer.Stop();SoltarCapas();}};
             MouseDown+=(s,e)=>{
                 if(!editar || e.Button!=MouseButtons.Left)return;
                 arrastrando=true;esquina=EnEsquina(e.Location);dimensiones=Size;
@@ -148,12 +148,14 @@ partial class Mirador {
                 var ahora=DateTime.UtcNow;
                 if(!editar && segundos>0 && mensajes.RemoveAll(x=>(ahora-x.Hora).TotalSeconds>=segundos)>0)pendiente=true;
                 long ms=reloj.ElapsedMilliseconds;
-                foreach(var icono in visibles)if(icono.Avanzar(ms))pendiente=true;
+                bool animar=false;
+                foreach(var icono in visibles)if(icono.Avanzar(ms))animar=true;
                 int fade=Math.Min(segundos,app.N("fundido"))*1000;
                 long restante=(!editar && segundos>0 && mensajes.Count>0)
                     ?segundos*1000L-(long)(ahora-mensajes[0].Hora).TotalMilliseconds:long.MaxValue;
                 if(restante<=fade)pendiente=true;
                 if(pendiente)Dibujar();
+                else if(animar)Fotograma();
                 // Despertar solo para el siguiente fotograma o caducidad.
                 long espera=long.MaxValue;
                 foreach(var icono in visibles)espera=Math.Min(espera,icono.Espera(ms));
@@ -164,7 +166,7 @@ partial class Mirador {
                     timer.Start();
                 }
             };
-            FormClosed+=(s,e)=>{cierre.Cancel();cierre.Dispose();timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
+            Disposed+=(s,e)=>{SoltarCapas();cierre.Cancel();cierre.Dispose();timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
         }
         readonly Mensaje ejemplo=new Mensaje{
             Autor="Mirador",Roles="[MOD] [SUB] ",Texto="Así se verá tu chat Kappa",Color="#67F5CA",
@@ -218,6 +220,7 @@ partial class Mirador {
                     }
                 }catch{Dispose();throw;}
             }
+            public bool Animado{get{return tiempos!=null;}}
             public long Espera(long ahora){
                 if(tiempos==null)return long.MaxValue;
                 if(siguiente==0)siguiente=ahora+tiempos[paso];
@@ -266,107 +269,147 @@ partial class Mirador {
             }
             return sb.ToString();
         }
+        // Mantener la tipografía y los elementos fijos entre fotogramas.
+        // Siempre invalidar al cambiar de perfil, mensaje, tamaño o imagen.
+        struct Sprite {
+            public Icono icono;
+            public Rectangle rect;
+        }
+        Bitmap fondoFijo,compuesto;
+        readonly List<Sprite> sprites=new List<Sprite>();
+        void SoltarCapas(){
+            if(fondoFijo!=null)fondoFijo.Dispose();
+            if(compuesto!=null)compuesto.Dispose();
+            fondoFijo=compuesto=null;
+            sprites.Clear();visibles.Clear();
+        }
         void Dibujar(){
-            sucio=false;visibles.Clear();
-            Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
-            var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
-            using(var bmp=new Bitmap(size.Width,size.Height)){
-                using(var g=Graphics.FromImage(bmp))
-                using(var font=new Font(app.estilo["familia"],letra,FontStyle.Bold,GraphicsUnit.Pixel))
-                using(var pen=new Pen(Color.FromArgb(230,0,0,0),Math.Max(2,letra/7f)){LineJoin=LineJoin.Round}){
-                    g.SmoothingMode=SmoothingMode.AntiAlias;
-                    if(editar)g.Clear(Color.FromArgb(175,63,38,110));
-                    else if(mensajes.Count>0 && fondo>0)g.Clear(Color.FromArgb(fondo*255/100,0,0,0));
-                    var lista=editar&&mensajes.Count==0?new List<Mensaje>{ejemplo}:mensajes;
-                    int y=size.Height-(editar?25:8);
-                    for(int i=lista.Count-1;i>=0 && y>0;i--){
-                        var m=lista[i];
-                        var rangos=new List<CharacterRange>();var dibujos=new List<Icono>();
-                        string prefijo="";
-                        string roles=m.Roles??"";
-                        for(int k=0;k<m.Iconos.Length;k++){
-                            string id=m.Iconos[k];
-                            Icono icono;
-                            if(dibujos.Count>=8||!iconos.TryGetValue(id,out icono)||icono==null)continue;
-                            if(k<m.RolesIconos.Length && m.RolesIconos[k]!="")
-                                roles=roles.Replace("["+m.RolesIconos[k]+"] ","");
-                            if(k<m.RolesIconos.Length && m.RolesIconos[k]=="SUB")roles=roles.Replace("[SUB ","[");
-                            int huecos=(int)Math.Ceiling(app.N("insignia")/25.0);
-                            rangos.Add(new CharacterRange(prefijo.Length,huecos));dibujos.Add(icono);
-                            prefijo+=new string('\u00a0',huecos);
+            sucio=false;
+            Size size=Size;
+            if(fondoFijo==null||fondoFijo.Size!=size){
+                SoltarCapas();
+                fondoFijo=new Bitmap(size.Width,size.Height);
+            }
+            sprites.Clear();visibles.Clear();
+            using(var g=Graphics.FromImage(fondoFijo))
+            using(var font=new Font(app.estilo["familia"],letra,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var pen=new Pen(Color.FromArgb(230,0,0,0),Math.Max(2,letra/7f)){LineJoin=LineJoin.Round}){
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                if(editar)g.Clear(Color.FromArgb(175,63,38,110));
+                else g.Clear(mensajes.Count>0 && fondo>0?Color.FromArgb(fondo*255/100,0,0,0):Color.Transparent);
+                var lista=editar&&mensajes.Count==0?new List<Mensaje>{ejemplo}:mensajes;
+                int y=size.Height-(editar?25:8);
+                for(int i=lista.Count-1;i>=0 && y>0;i--){
+                    var m=lista[i];
+                    var rangos=new List<CharacterRange>();var dibujos=new List<Icono>();
+                    string prefijo="";
+                    string roles=m.Roles??"";
+                    for(int k=0;k<m.Iconos.Length;k++){
+                        string id=m.Iconos[k];
+                        Icono icono;
+                        if(dibujos.Count>=8||!iconos.TryGetValue(id,out icono)||icono==null)continue;
+                        if(k<m.RolesIconos.Length && m.RolesIconos[k]!="")
+                            roles=roles.Replace("["+m.RolesIconos[k]+"] ","");
+                        if(k<m.RolesIconos.Length && m.RolesIconos[k]=="SUB")roles=roles.Replace("[SUB ","[");
+                        int huecos=(int)Math.Ceiling(app.N("insignia")/25.0);
+                        rangos.Add(new CharacterRange(prefijo.Length,huecos));dibujos.Add(icono);
+                        prefijo+=new string('\u00a0',huecos);
+                    }
+                    int insigniasN=dibujos.Count;
+                    string respuesta=app.Si("respuestas")&&!string.IsNullOrEmpty(m.Respuesta)?" → @"+m.Respuesta:"";
+                    string nick=prefijo+roles+m.Autor+respuesta+": ";
+                    bool destacado=app.Si("menciones")&&(Mencion(m.Texto,app.canal)||Mencion(m.Texto,app.estilo["usuario"]));
+                    int fade=Math.Min(segundos,app.N("fundido"));
+                    float alpha=editar||fade<=0?1f:(float)Math.Max(0,Math.Min(1,(segundos-(DateTime.UtcNow-m.Hora).TotalSeconds)/fade));
+                    int op=(int)(255*alpha);
+                    string texto=Preparar(m,nick,rangos,dibujos);
+                    var caja=new SizeF(size.Width-18,100000);
+                    using(var fmt=StringFormat.GenericTypographic){
+                    fmt.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+                    int alto=(int)Math.Ceiling(g.MeasureString(texto,font,caja,fmt).Height)+app.N("margen")+1+Math.Max(0,(Math.Max(app.N("emote"),app.N("insignia"))-100)*letra/100);
+                    y-=alto;
+                    var rect=new RectangleF(9,y,caja.Width,alto+3);
+                    using(var path=new GraphicsPath()){
+                        path.AddString(texto,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                        if(destacado)using(var bg=new SolidBrush(Color.FromArgb(op/2,115,79,180)))g.FillRectangle(bg,rect);
+                        if(app.Si("sombra")){
+                            var estado=g.Save();g.TranslateTransform(2,2);
+                            using(var b=new SolidBrush(Color.FromArgb(op*3/4,Color.Black)))g.FillPath(b,path);
+                            g.Restore(estado);
                         }
-                        int insigniasN=dibujos.Count;
-                        string respuesta=app.Si("respuestas")&&!string.IsNullOrEmpty(m.Respuesta)?" → @"+m.Respuesta:"";
-                        string nick=prefijo+roles+m.Autor+respuesta+": ";
-                        bool destacado=app.Si("menciones")&&(Mencion(m.Texto,app.canal)||Mencion(m.Texto,app.estilo["usuario"]));
-                        int fade=Math.Min(segundos,app.N("fundido"));
-                        float alpha=editar||fade<=0?1f:(float)Math.Max(0,Math.Min(1,(segundos-(DateTime.UtcNow-m.Hora).TotalSeconds)/fade));
-                        int op=(int)(255*alpha);
-                        string texto=Preparar(m,nick,rangos,dibujos);
-                        var caja=new SizeF(size.Width-18,100000);
-                        using(var fmt=StringFormat.GenericTypographic){
-                        fmt.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
-                        int alto=(int)Math.Ceiling(g.MeasureString(texto,font,caja,fmt).Height)+app.N("margen")+1+Math.Max(0,(Math.Max(app.N("emote"),app.N("insignia"))-100)*letra/100);
-                        y-=alto;
-                        var rect=new RectangleF(9,y,caja.Width,alto+3);
-                        using(var path=new GraphicsPath()){
-                            path.AddString(texto,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
-                            if(destacado)using(var bg=new SolidBrush(Color.FromArgb(op/2,115,79,180)))g.FillRectangle(bg,rect);
-                            if(app.Si("sombra")){
-                                var estado=g.Save();g.TranslateTransform(2,2);
-                                using(var b=new SolidBrush(Color.FromArgb(op*3/4,Color.Black)))g.FillPath(b,path);
-                                g.Restore(estado);
-                            }
-                            pen.Color=Color.FromArgb(op*9/10,Color.Black);
-                            if(app.Si("contorno"))g.DrawPath(pen,path);
-                            using(var b=new SolidBrush(Color.FromArgb(op,destacado?Color.Gold:Color.White)))g.FillPath(b,path);
-                            Color color=Color.FromArgb(108,232,215);
-                            if(System.Text.RegularExpressions.Regex.IsMatch(m.Color??"","^#[a-fA-F0-9]{6}$"))color=ColorTranslator.FromHtml(m.Color);
-                            if(color.GetBrightness()<0.45f)color=ControlPaint.Light(color,0.65f);
-                            using(var nombre=new GraphicsPath())
-                            using(var pincel=new SolidBrush(Color.FromArgb(op,app.Rol(m.Roles??"",color)))){
-                                nombre.AddString(nick,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
-                                g.FillPath(pincel,nombre);
-                                if(!string.IsNullOrEmpty(roles)){
-                                    using(var insignias=new GraphicsPath()){
-                                        insignias.AddString(prefijo+roles,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
-                                        using(var oro=new SolidBrush(Color.FromArgb(op,Color.Gold)))g.FillPath(oro,insignias);
-                                    }
+                        pen.Color=Color.FromArgb(op*9/10,Color.Black);
+                        if(app.Si("contorno"))g.DrawPath(pen,path);
+                        using(var b=new SolidBrush(Color.FromArgb(op,destacado?Color.Gold:Color.White)))g.FillPath(b,path);
+                        Color color=Color.FromArgb(108,232,215);
+                        if(System.Text.RegularExpressions.Regex.IsMatch(m.Color??"","^#[a-fA-F0-9]{6}$"))color=ColorTranslator.FromHtml(m.Color);
+                        if(color.GetBrightness()<0.45f)color=ControlPaint.Light(color,0.65f);
+                        using(var nombre=new GraphicsPath())
+                        using(var pincel=new SolidBrush(Color.FromArgb(op,app.Rol(m.Roles??"",color)))){
+                            nombre.AddString(nick,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                            g.FillPath(pincel,nombre);
+                            if(!string.IsNullOrEmpty(roles)){
+                                using(var insignias=new GraphicsPath()){
+                                    insignias.AddString(prefijo+roles,font.FontFamily,(int)FontStyle.Bold,letra,rect,fmt);
+                                    using(var oro=new SolidBrush(Color.FromArgb(op,Color.Gold)))g.FillPath(oro,insignias);
                                 }
                             }
-                        }
-                        if(rangos.Count>0){
-                            fmt.SetMeasurableCharacterRanges(rangos.ToArray());
-                            var regiones=g.MeasureCharacterRanges(texto,font,rect,fmt);
-                            for(int j=0;j<regiones.Length;j++)using(var region=regiones[j]){
-                                var hueco=region.GetBounds(g);
-                                if(!hueco.IsEmpty && hueco.Bottom>0){
-                                    var icono=dibujos[j];visibles.Add(icono);
-                                    var fotograma=icono.imagen;
-                                    float escala=Math.Min(letra*app.N(j<insigniasN?"insignia":"emote")/100f/fotograma.Height,hueco.Width/fotograma.Width);
-                                    var destino=Rectangle.Round(new RectangleF(hueco.X,hueco.Y+(hueco.Height-fotograma.Height*escala)/2,fotograma.Width*escala,fotograma.Height*escala));
-                                    if(alpha>=1)g.DrawImage(fotograma,destino);
-                                    else using(var attr=new System.Drawing.Imaging.ImageAttributes()){
-                                        attr.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix{Matrix33=alpha});
-                                        g.DrawImage(fotograma,destino,0,0,fotograma.Width,fotograma.Height,GraphicsUnit.Pixel,attr);
-                                    }
-                                }
-                            }
-                        }
                         }
                     }
-                    if(editar){
-                        using(var trazo=new Pen(Color.FromArgb(230,235,223,255),2)){
-                            g.DrawRectangle(trazo,1,1,size.Width-2,size.Height-2);
-                            for(int d=7;d<=19;d+=6)g.DrawLine(trazo,size.Width-d-3,size.Height-5,size.Width-5,size.Height-d-3);
+                    if(rangos.Count>0){
+                        fmt.SetMeasurableCharacterRanges(rangos.ToArray());
+                        var regiones=g.MeasureCharacterRanges(texto,font,rect,fmt);
+                        for(int j=0;j<regiones.Length;j++)using(var region=regiones[j]){
+                            var hueco=region.GetBounds(g);
+                            if(!hueco.IsEmpty && hueco.Bottom>0){
+                                var icono=dibujos[j];visibles.Add(icono);
+                                var fotograma=icono.imagen;
+                                float escala=Math.Min(letra*app.N(j<insigniasN?"insignia":"emote")/100f/fotograma.Height,hueco.Width/fotograma.Width);
+                                var destino=Rectangle.Round(new RectangleF(hueco.X,hueco.Y+(hueco.Height-fotograma.Height*escala)/2,fotograma.Width*escala,fotograma.Height*escala));
+                                if(icono.Animado && alpha>=1)sprites.Add(new Sprite{icono=icono,rect=destino});
+                                else if(alpha>=1)g.DrawImage(fotograma,destino);
+                                else using(var attr=new System.Drawing.Imaging.ImageAttributes()){
+                                    attr.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix{Matrix33=alpha});
+                                    g.DrawImage(fotograma,destino,0,0,fotograma.Width,fotograma.Height,GraphicsUnit.Pixel,attr);
+                                }
+                            }
                         }
+                    }
                     }
                 }
-                var dc=CreateCompatibleDC(IntPtr.Zero);var img=bmp.GetHbitmap(Color.FromArgb(0));
-                var old=SelectObject(dc,img);var zero=Point.Empty;var blend=new Blend{alpha=app.Alfa("opacidad"),format=1};
-                UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
-                SelectObject(dc,old);DeleteObject(img);DeleteDC(dc);
+                if(editar){
+                    using(var trazo=new Pen(Color.FromArgb(230,235,223,255),2)){
+                        g.DrawRectangle(trazo,1,1,size.Width-2,size.Height-2);
+                        for(int d=7;d<=19;d+=6)g.DrawLine(trazo,size.Width-d-3,size.Height-5,size.Width-5,size.Height-d-3);
+                    }
+                }
             }
+            Fotograma();
+        }
+        void Fotograma(){
+            if(fondoFijo==null||fondoFijo.Size!=Size){Dibujar();return;}
+            Bitmap bmp=fondoFijo;
+            if(sprites.Count>0){
+                if(compuesto==null)compuesto=new Bitmap(Width,Height);
+                using(var g=Graphics.FromImage(compuesto)){
+                    g.CompositingMode=CompositingMode.SourceCopy;
+                    g.DrawImageUnscaled(fondoFijo,0,0);
+                    g.CompositingMode=CompositingMode.SourceOver;
+                    g.SmoothingMode=SmoothingMode.AntiAlias;
+                    foreach(var sprite in sprites)g.DrawImage(sprite.icono.imagen,sprite.rect);
+                }
+                bmp=compuesto;
+            }
+            Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
+            var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
+            var dc=CreateCompatibleDC(IntPtr.Zero);
+            try{
+                var img=bmp.GetHbitmap(Color.FromArgb(0));
+                var old=SelectObject(dc,img);
+                try{
+                    var zero=Point.Empty;var blend=new Blend{alpha=app.Alfa("opacidad"),format=1};
+                    UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
+                }finally{SelectObject(dc,old);DeleteObject(img);}
+            }finally{DeleteDC(dc);}
         }
     }
 }

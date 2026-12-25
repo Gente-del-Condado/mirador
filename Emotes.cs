@@ -63,7 +63,7 @@ static class Emotes {
         return partes;
     }
     static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=2097152};
-    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.0");}
+    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.1");}
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
     internal static bool Valida(byte[] b){
         if(b.Length<24)return false;
@@ -210,6 +210,17 @@ sealed class CacheChat {
         this.ct=ct;
         this.descargar=descargar??(id=>Emotes.Obtener(id,ct));
     }
+    // Estimación del coste residente: bytes originales y superficies RGBA.
+    const long MaxBytes=32L*1024*1024;
+    long ocupados;
+    readonly Dictionary<string,long> pesos=new Dictionary<string,long>();
+    static long Peso(byte[] b){
+        if(!Emotes.Valida(b))return b.Length;
+        bool gif=b[0]==71;
+        int w=gif?b[6]+256*b[7]:b[18]*256+b[19];
+        int h=gif?b[8]+256*b[9]:b[22]*256+b[23];
+        return b.Length+(long)w*h*(gif?12:4);
+    }
     readonly HashSet<string> pendientes=new HashSet<string>();
     readonly LinkedList<string> recientes=new LinkedList<string>();
     readonly Dictionary<string,LinkedListNode<string>> indice=new Dictionary<string,LinkedListNode<string>>();
@@ -236,11 +247,14 @@ sealed class CacheChat {
         lock(pendientes){
             pendientes.Remove(id);
             if(ct.IsCancellationRequested)return;
-            if(indice.Count>=256){
+            long peso=Peso(bytes);
+            while(indice.Count>0 && (indice.Count>=256 || ocupados+peso>MaxBytes)){
                 string viejo=recientes.First.Value;
                 recientes.RemoveFirst();indice.Remove(viejo);
+                ocupados-=pesos[viejo];pesos.Remove(viejo);
                 actualizar(viejo,null);
             }
+            pesos[id]=peso;ocupados+=peso;
             indice[id]=recientes.AddLast(id);
             actualizar(id,bytes);
         }

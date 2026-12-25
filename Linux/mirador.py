@@ -55,12 +55,36 @@ class Icono:
         if self.movie and self.movie.state()==QMovie.Running:self.movie.setPaused(True)
 
 
+from PySide6.QtGui import QPyTextObject, QTextFormat
+from PySide6.QtCore import QSizeF
+from math import ceil
+
+class ImagenesEnLinea(QPyTextObject):
+    # Qt decide la posición exacta (incluido texto bidireccional y saltos).
+    # Solo se extraen los GIF para componerlos sobre la capa estática.
+    def __init__(self,doc,frames):
+        super().__init__(doc)
+        self.frames=frames
+        self.sprites=[]
+
+    def intrinsicSize(self,doc,pos,fmt):
+        f=fmt.toImageFormat()
+        return QSizeF(f.width(),f.height())
+
+    def drawObject(self,painter,rect,doc,pos,fmt):
+        icon=self.frames.get(QUrl(fmt.toImageFormat().name()))
+        if not icon:return
+        if icon.movie:self.sprites.append((painter.transform().mapRect(rect),icon))
+        else:painter.drawImage(rect,icon.frame())
+
+
 class Overlay(QWidget):
     def __init__(self,parent,chat):
         super().__init__()
         self.main=parent
         self.playing=set()
         self.documents={}
+        self.layers={}
         self.frame_timer=QTimer(self)
         self.frame_timer.setSingleShot(True)
         self.frame_timer.timeout.connect(self.update)
@@ -160,8 +184,25 @@ class Overlay(QWidget):
         for icon in self.playing:icon.pause()
         self.playing.clear()
         self.documents.clear()
+        self.layers.clear()
         self.frame_timer.stop()
         super().hideEvent(event)
+
+    def draw_row(self,p,doc,item,st):
+        m=self.main
+        if st["menciones"] and any(name and re.search(r"(?<!\w)@?"+re.escape(name)+r"(?!\w)",item["texto"],re.I) for name in (m.channel.text(),st["usuario"])):
+            p.fillRect(0,0,int(doc.size().width()),int(doc.size().height()),QColor(115,79,180,145))
+        if st["contorno"] or st["sombra"]:
+            from PySide6.QtGui import QAbstractTextDocumentLayout,QPalette,QTextCursor,QTextCharFormat
+            ctx=QAbstractTextDocumentLayout.PaintContext()
+            layer=QAbstractTextDocumentLayout.Selection()
+            cur=QTextCursor(doc);cur.select(QTextCursor.Document);layer.cursor=cur
+            fmt=QTextCharFormat();fmt.setTextOutline(QPen(QColor(0,0,0,205),2.6))
+            layer.format=fmt;ctx.selections=[layer]
+            if st["sombra"]:
+                p.save();p.translate(2,2);doc.documentLayout().draw(p,ctx);p.restore()
+            if st["contorno"]:doc.documentLayout().draw(p,ctx)
+        doc.drawContents(p)
 
     def paintEvent(self,event):
         m=self.main
@@ -181,14 +222,20 @@ class Overlay(QWidget):
             y=self.height()-(25 if self.edit else 6)
             visible=set()
             documents={}
+            layers={}
+            budget=16*1024*1024
+            ratio=self.devicePixelRatioF()
+            now=time.monotonic()
+            fade=min(st["fundido"],m.seconds.value())
             for item in reversed(entries):
                 # Solo se conserva la composición de las filas visibles.
-                row_key=(id(item),self.width(),m.fontpx.value())
+                left=item["t"]+m.seconds.value()-now if fade and not self.edit and "t" in item else float("inf")
+                fading=left<=fade
+                row_key=(id(item),self.width(),m.fontpx.value(),fading)
                 cached=self.documents.get(row_key)
                 if cached and all(m.images.get(k) is icon for k,icon in cached[2].items()):
                     _,doc,resources,frames=cached
-                    for url,icon in frames.items():
-                        if icon.movie:doc.addResource(QTextDocument.ImageResource,url,icon.frame())
+
                 else:
                     resources,frames={},{}
                     c=QColor(item["color"] or "#64efcd")
@@ -231,31 +278,44 @@ class Overlay(QWidget):
                 visible.update(frames.values())
                 y-=doc.size().height()
                 p.save();p.translate(7,y)
-                fade=min(st["fundido"],m.seconds.value())
-                if fade and not self.edit and "t" in item:
-                    left=item["t"]+m.seconds.value()-time.monotonic()
-                    if left<=fade:
-                        p.setOpacity(st["opacidad"]/100*max(0,left/fade))
-                        if not self.frame_timer.isActive():self.frame_timer.start(50)
-                if st["menciones"] and any(name and re.search(r"(?<!\w)@?"+re.escape(name)+r"(?!\w)",item["texto"],re.I) for name in (m.channel.text(),st["usuario"])):
-                    p.fillRect(0,0,int(doc.size().width()),int(doc.size().height()),QColor(115,79,180,145))
-                if st["contorno"] or st["sombra"]:
-                    from PySide6.QtGui import QAbstractTextDocumentLayout,QPalette,QTextCursor,QTextCharFormat
-                    ctx=QAbstractTextDocumentLayout.PaintContext()
-                    layer=QAbstractTextDocumentLayout.Selection()
-                    cur=QTextCursor(doc);cur.select(QTextCursor.Document);layer.cursor=cur
-                    fmt=QTextCharFormat();fmt.setTextOutline(QPen(QColor(0,0,0,205),2.6))
-                    layer.format=fmt;ctx.selections=[layer]
-                    if st["sombra"]:
-                        p.save();p.translate(2,2);doc.documentLayout().draw(p,ctx);p.restore()
-                    if st["contorno"]:doc.documentLayout().draw(p,ctx)
-                doc.drawContents(p)
+                if fading:
+                    p.setOpacity(st["opacidad"]/100*max(0,left/fade))
+                    if not self.frame_timer.isActive():self.frame_timer.start(50)
+                height=ceil(doc.size().height())+4
+                width=self.width()-10
+                cost=ceil(width*ratio)*ceil(height*ratio)*4
+                key=(doc,ratio,self.edit,m.channel.text())
+                cached_layer=self.layers.get(key)
+                if cost<=budget and not fading and p.opacity()==1.0:
+                    budget-=cost
+                    if cached_layer is None:
+                        image=QImage(ceil(width*ratio),ceil(height*ratio),QImage.Format_ARGB32_Premultiplied)
+                        image.setDevicePixelRatio(ratio)
+                        image.fill(Qt.transparent)
+                        handler=ImagenesEnLinea(doc,frames) if frames else None
+                        layout=doc.documentLayout()
+                        if frames:layout.registerHandler(QTextFormat.ImageObject,handler)
+                        with QPainter(image) as brush:
+                            brush.setRenderHint(QPainter.Antialiasing)
+                            self.draw_row(brush,doc,item,st)
+                        if frames:layout.unregisterHandler(QTextFormat.ImageObject,handler)
+                        cached_layer=image,handler.sprites if handler else ()
+                        if handler:handler.deleteLater()
+                    layers[key]=cached_layer
+                    image,sprites=cached_layer
+                    p.drawImage(0,0,image)
+                    for rect,icon in sprites:p.drawImage(rect,icon.movie.currentImage())
+                else:
+                    for url,icon in frames.items():
+                        if icon.movie:doc.addResource(QTextDocument.ImageResource,url,icon.frame())
+                    self.draw_row(p,doc,item,st)
                 p.restore()
                 y-=st["margen"]
                 if y<=0:break
             for icon in self.playing-visible:icon.pause()
             self.playing=visible
             self.documents=documents
+            self.layers=layers
         else:
             px=m.px.value()
             font=QFont("Sans Serif");font.setBold(True);font.setPixelSize(px)
@@ -323,7 +383,7 @@ class Mirador(QWidget, Perfiles, Estudio):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 2.0")
+        self.setWindowTitle("Mirador 2.1")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -589,7 +649,8 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.chat.resize(self.widthchat.value(),self.heightchat.value())
         self.chat.setVisible(self.showchat.isChecked())
         if not self.counter.edit:self.counter.constrain()
-        self.counter.update();self.chat.update()
+        self.counter.update()
+        if self.chat.edit:self.chat.update()
     def edit(self):
         self.showNormal();self.raise_();self.activateWindow()
         self.update_status()
