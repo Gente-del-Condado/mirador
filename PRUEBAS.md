@@ -1,3 +1,45 @@
+# Pruebas de Mirador 2.3
+
+## Comparación con la versión publicada 2.0
+
+El chat de 630 × 550 mostraba diez filas con tres copias independientes del mismo GIF de 7TV por fila. Se comparó cada sistema consigo mismo. Los tiempos de CPU son milisegundos acumulados por el proceso durante cada prueba. Un núcleo ocupado al máximo durante cinco segundos acumularía 5000 ms. Estas medidas no predicen los FPS de un juego.
+
+| Prueba | 2.0 | 2.3 |
+| --- | ---: | ---: |
+| Linux, CPU con 30 GIF durante 5 s | 1239,17 ms | 150,78 ms |
+| Windows 11, CPU con 30 GIF durante unos 5 s | 1937,50 ms | 953,13 ms |
+| Linux, CPU de 100 capturas de texto | 1203,97 ms | 39,70 ms |
+| Linux, CPU de 100 capturas con 30 GIF | 1324,52 ms | 73,38 ms |
+| Linux, CPU al leer 10 000 mensajes | 2136,73 ms | 133,79 ms |
+| Windows 11, tiempo transcurrido al insertar 10 000 mensajes | 50 ms | 47 ms |
+| Linux, memoria residente final de la interfaz | 90 972 KiB | 94 708 KiB |
+
+En Linux se ejecutó Qt en modo offscreen en procesos separados. La CPU de la interfaz excluye el servicio .NET. Las capturas son medianas de cinco tandas. En Windows se cargaron los dos ejecutables en orden 2.0 y 2.3 dentro del mismo comprobador de .NET Framework en la VM por RDP. El calentamiento del proceso y la resolución del reloj influyen en las medidas cortas. Las ráfagas son medianas de tres tandas. En Linux se inyectaron líneas JSON y en Windows objetos ya construidos. Se conservaron las últimas 100 filas en ambos casos.
+
+La animación se midió una vez por versión en la comparación final. Qt notificó 2640 y 2730 cambios de fotograma entre las 30 copias. En Windows se observaron 65 y 85 cambios en una copia. En tres segundos de reposo se midieron 4,95 y 4,43 ms en Linux y 0 ms medibles en Windows. El intervalo es demasiado corto para estimar el ahorro en reposo. En Linux aumentó la memoria residente unos 3,6 MiB. El nuevo dibujo de texto produce pequeñas diferencias de suavizado, con una diferencia absoluta media de 0,38 sobre 255 por componente en las capturas comparadas.
+
+## Cobertura
+
+- Windows 11 comprobó el doble cierre, 50 redimensionamientos, ocho secciones de ajustes, importación y exportación, selección automática 2 → 4 → 2 y los cinco atajos personalizados con el minijuego en primer plano. Las dos ventanas conservaron TopMost. También se verificaron las insignias, los cuatro proveedores, la animación, el borrado, la lectura de diez imágenes sin HTTP, la pausa y la caducidad.
+- Linux comprobó movimiento y tamaño en KDE Wayland virtual, perfiles, KGlobalAccel mediante D-Bus y detección de ventanas en KWin y XWayland. Se probó la importación del perfil exportado por la VM. En una prueba de algo más de un minuto se cambiaron 120 veces los perfiles y se renovaron 30 GIF cada vez. La memoria residente pasó de 88 220 KiB en el cambio 10 a 88 556 KiB en el 120. Queda por medir una sesión de varias horas.
+- Se comprobó la recuperación tras detener el servicio, un mensaje real de Twitch en lectura pública, el contador sin sesión y las imágenes de las CDN. Se usaron respuestas simuladas de Helix y un servidor local compatible con OBS WebSocket para micrófono, grabación, emisión, escena, avisos y métricas. Se mantuvo una conexión OBS durante seis cambios de intervalo y se recuperó tras dos cortes. No se probó una emisión real ni un juego con pantalla completa exclusiva.
+
+Los informes de la ejecución están en `Pruebas/Informe-2.3-Linux.txt` y `Pruebas/Informe-2.3-VM.txt`. El SHA-256 del ejecutable Windows probado es `7f39182d80074feaa9689cb9bc78ca1915b46f2752eae7208fa9266fcb88c5b5`.
+
+## Repetir las mediciones
+
+Usa un GIF animado local de 7TV. El de referencia fue SteerR, con SHA-256 `9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5deebe8fb`. En Linux apunta PYTHONPATH a la carpeta Linux de cada distribución. Usa un directorio de resultados diferente por versión. Las dos últimas pruebas requieren 2.3.
+
+```sh
+export PYTHONPATH="$PWD/Linux" QT_QPA_PLATFORM=offscreen
+export XDG_CONFIG_HOME="$(mktemp -d)" XDG_CACHE_HOME="$(mktemp -d)"
+python3 Pruebas/rendimiento.py gif.dat resultados
+python3 Pruebas/resistencia.py gif.dat
+python3 Pruebas/sesiones.py "$PYTHONPATH"
+```
+
+Para repetir la parte de rendimiento en Windows, compila `dotnet build Pruebas/Windows/Medir.csproj -c Release`. Coloca Medir.exe, gif.dat y los ejecutables de distribución en una carpeta de prueba. Nombra Anterior.exe al de la versión 2.0 y Mirador.exe al de la 2.3. Ejecuta Medir.exe desde una consola. El comprobador independiente usa un registro temporal y omite la automatización del teclado.
+
 # Pruebas de Mirador 2.0
 
 ## Windows 11 por RDP

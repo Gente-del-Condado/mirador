@@ -205,7 +205,7 @@ partial class Mirador {
         if(ajustesChat!=null){ajustesChat.Activate();return;}
         var pos=Location;int px=pixels;Color old=tinta;
         editar=true;UpdateStyles();Cursor=Cursors.SizeAll;Pintar();
-        var f=ajustes=new Form{Text="Mirador 2.2   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
+        var f=ajustes=new Form{Text="Mirador 2.3   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(678,580),
             AutoScaleDimensions=new SizeF(96,96),AutoScaleMode=AutoScaleMode.Dpi,
             BackColor=fondoPanel,ForeColor=Color.White};

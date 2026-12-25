@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.Drawing.Imaging;
 
 partial class Mirador {
     PantallaChat chat;
@@ -186,7 +188,15 @@ partial class Mirador {
                     timer.Start();
                 }
             };
-            Disposed+=(s,e)=>{SoltarCapas();cierre.Cancel();cierre.Dispose();timer.Dispose();foreach(var b in iconos.Values)if(b!=null)b.Dispose();};
+            Disposed+=CerrarChat;
+        }
+        void CerrarChat(object sender,EventArgs e){
+            Disposed-=CerrarChat;
+            timer.Dispose();
+            cierre.Cancel();cierre.Dispose();
+            SoltarCapas();
+            foreach(var b in iconos.Values)if(b!=null)b.Dispose();
+            iconos.Clear();
         }
         readonly Mensaje ejemplo=new Mensaje{
             Autor="Mirador",Roles="[MOD] [SUB] ",Texto="Así se verá tu chat Kappa",Color="#67F5CA",
@@ -295,12 +305,39 @@ partial class Mirador {
             public Icono icono;
             public Rectangle rect;
         }
+        // Superficie BGRA compartida por GDI+ y UpdateLayeredWindow.
+        // Evita convertir y copiar todo el chat a un HBITMAP por cada GIF.
+        [StructLayout(LayoutKind.Sequential)]
+        struct Cabecera {
+            public int largo,ancho,alto;
+            public ushort planos,bits;
+            public int compresion,bytes,x,y,colores,importantes;
+        }
+        [DllImport("gdi32.dll")]
+        static extern IntPtr CreateDIBSection(IntPtr dc,ref Cabecera datos,uint uso,out IntPtr bits,IntPtr archivo,uint offset);
         Bitmap fondoFijo,compuesto;
+        IntPtr superficie;
+        void CrearCompuesto(){
+            var info=new Cabecera{largo=Marshal.SizeOf(typeof(Cabecera)),ancho=Width,alto=-Height,planos=1,bits=32};
+            IntPtr datos;
+            superficie=CreateDIBSection(IntPtr.Zero,ref info,0,out datos,IntPtr.Zero,0);
+            if(superficie==IntPtr.Zero){compuesto=new Bitmap(Width,Height);return;}
+            try{
+                compuesto=new Bitmap(Width,Height,4*Width,PixelFormat.Format32bppPArgb,datos);
+            }catch{
+                DeleteObject(superficie);superficie=IntPtr.Zero;
+                throw;
+            }
+        }
+        void SoltarCompuesto(){
+            if(compuesto!=null){compuesto.Dispose();compuesto=null;}
+            if(superficie!=IntPtr.Zero){DeleteObject(superficie);superficie=IntPtr.Zero;}
+        }
         readonly List<Sprite> sprites=new List<Sprite>();
         void SoltarCapas(){
             if(fondoFijo!=null)fondoFijo.Dispose();
-            if(compuesto!=null)compuesto.Dispose();
-            fondoFijo=compuesto=null;
+            SoltarCompuesto();
+            fondoFijo=null;
             sprites.Clear();visibles.Clear();
         }
         void Dibujar(){
@@ -308,7 +345,7 @@ partial class Mirador {
             Size size=Size;
             if(fondoFijo==null||fondoFijo.Size!=size){
                 SoltarCapas();
-                fondoFijo=new Bitmap(size.Width,size.Height);
+                fondoFijo=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppPArgb);
             }
             sprites.Clear();visibles.Clear();
             using(var g=Graphics.FromImage(fondoFijo))
@@ -409,7 +446,7 @@ partial class Mirador {
             if(fondoFijo==null||fondoFijo.Size!=Size){Dibujar();return;}
             Bitmap bmp=fondoFijo;
             if(sprites.Count>0){
-                if(compuesto==null)compuesto=new Bitmap(Width,Height);
+                if(compuesto==null)CrearCompuesto();
                 using(var g=Graphics.FromImage(compuesto)){
                     g.CompositingMode=CompositingMode.SourceCopy;
                     g.DrawImageUnscaled(fondoFijo,0,0);
@@ -418,17 +455,17 @@ partial class Mirador {
                     foreach(var sprite in sprites)g.DrawImage(sprite.icono.imagen,sprite.rect);
                 }
                 bmp=compuesto;
-            }
+            }else SoltarCompuesto();
             Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
             var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
             var dc=CreateCompatibleDC(IntPtr.Zero);
             try{
-                var img=bmp.GetHbitmap(Color.FromArgb(0));
+                var img=superficie!=IntPtr.Zero?superficie:bmp.GetHbitmap(Color.FromArgb(0));
                 var old=SelectObject(dc,img);
                 try{
                     var zero=Point.Empty;var blend=new Blend{alpha=app.Alfa("opacidad"),format=1};
                     UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
-                }finally{SelectObject(dc,old);DeleteObject(img);}
+                }finally{SelectObject(dc,old);if(superficie==IntPtr.Zero)DeleteObject(img);}
             }finally{DeleteDC(dc);}
         }
     }

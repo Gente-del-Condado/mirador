@@ -6,6 +6,7 @@
     <StartupObject Condition="'$(StartupObject)' == ''">Pruebas</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Windows/**/*.cs" />
     <Compile Include="../Canal.cs;../Chat.cs;../Proveedores.cs;../Emotes.cs;../Obs.cs;../Sondeo.cs;../Twitch.cs;../Servicios.cs;../Pruebas.cs" />
   </ItemGroup>
 </Project>

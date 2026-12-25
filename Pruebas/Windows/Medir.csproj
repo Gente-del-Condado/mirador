@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net48</TargetFramework><OutputType>Exe</OutputType><AssemblyName>Medir</AssemblyName></PropertyGroup>
+ <ItemGroup><Reference Include="Microsoft.CSharp"/><Reference Include="System.Drawing;System.Windows.Forms;System.Net.Http;System.Runtime.Serialization;System.Xml"/><PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all"/></ItemGroup>
+</Project>

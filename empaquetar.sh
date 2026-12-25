@@ -4,7 +4,7 @@ exe=$(realpath "${1:?Indica la ruta de Mirador.exe para Windows}")
 test -r "$exe"
 cd "$(dirname "$0")"
 ./Linux/compilar.sh
-version=${MIRADOR_VERSION:-2.2}
+version=${MIRADOR_VERSION:-2.3}
 case "$version" in ""|*[!0-9A-Za-z.-]*) echo "Versión no válida" >&2; exit 1;; esac
 linux=Mirador-$version-Linux
 win=Mirador-$version-Windows

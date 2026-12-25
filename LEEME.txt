@@ -1,4 +1,4 @@
-MIRADOR  |  Windows y Linux 2.2
+MIRADOR  |  Windows y Linux 2.3
 
 NOVEDADES Y PRIMEROS PASOS
 Abre General, escribe el canal y elige Guardar y bloquear. En Superposición
@@ -46,8 +46,11 @@ están en memoria permanecen hasta cerrar la aplicación o renovar el chat.
 
 CACHÉ DEL CHAT
 Mirador reutiliza emotes e insignias entre sesiones. Guarda hasta 256
-imágenes en memoria y hasta 1024 archivos o 64 MiB en disco. Las imágenes
-caducan tras 30 días. Si quieres vaciar la caché, cierra Mirador y borra
+imágenes con un presupuesto estimado de 32 MiB en memoria. Conserva hasta
+1024 imágenes o 64 MiB en disco durante 30 días. Los catálogos de nombres
+e identificadores ocupan hasta 16 MiB más. Se reutilizan diez minutos y
+sirven de respaldo hasta siete días si falla la red. No se guardan mensajes.
+Si quieres vaciar la caché, cierra Mirador y borra
 solo la carpeta imagenes-v1 de tu usuario.
 
 Windows    %LOCALAPPDATA%\Mirador\imagenes-v1

@@ -63,7 +63,7 @@ static class Emotes {
         return partes;
     }
     static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=2097152};
-    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.2");}
+    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.3");}
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
     internal static bool Valida(byte[] b){
         if(b.Length<24)return false;

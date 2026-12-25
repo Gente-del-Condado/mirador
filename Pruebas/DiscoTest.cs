@@ -44,6 +44,28 @@ static class DiscoTest {
             });
             for(int i=0;i<5;i++)reintento.Pedir("a",recibir).Wait();
             Check(entregas==1&&descargas==3);
+            var grande=(byte[])datos.Clone();
+            grande[6]=grande[8]=0;grande[7]=grande[9]=2;
+            var lru=new CacheChat(id=>Task.FromResult(grande));
+            int activos=0;
+            for(int i=0;i<80;i++)lru.Pedir(i.ToString(),(id,b)=>activos+=b==null?-1:1).Wait();
+            Check(activos==10);
+            string clave=Environment.OSVersion.Platform==PlatformID.Win32NT?"LOCALAPPDATA":"XDG_CACHE_HOME";
+            var antes=Environment.GetEnvironmentVariable(clave);
+            try{
+                Environment.SetEnvironmentVariable(clave,dir);
+                var a=new Proveedores(CancellationToken.None);
+                a.Importar(3,System.Text.Encoding.UTF8.GetBytes(@"{""emotes"":[{""id"":""ABC"",""name"":""Prueba""}]}"));
+                a.Guardar(3,"prueba");a.Guardar(3,"prueba");
+                var otra=new Proveedores(CancellationToken.None);
+                Check(otra.Recuperar(3,"prueba",TimeSpan.FromMinutes(10))&&otra.Buscar("Prueba")=="7png:ABC");
+                string cat=Directory.GetFiles(dir,"*.cat",SearchOption.AllDirectories).Single();
+                File.SetLastWriteTimeUtc(cat,DateTime.UtcNow.AddHours(-2));
+                Check(!otra.Recuperar(3,"prueba",TimeSpan.FromMinutes(10))&&otra.Recuperar(3,"prueba",TimeSpan.FromDays(7)));
+                File.AppendAllText(cat,"x");
+                Check(!otra.Recuperar(3,"prueba",TimeSpan.FromDays(7)));
+                Proveedores.Limpiar();Check(!File.Exists(cat));
+            }finally{Environment.SetEnvironmentVariable(clave,antes);}
         }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("OK persistencia, integridad, caducidad, límite, fallo de disco, duplicados, cancelación y reintento");
     }

@@ -2,7 +2,9 @@
 
 Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
-## Mirador 2.0
+## Mirador 2.3
+
+El chat conserva el texto ya dibujado entre fotogramas y agrupa la llegada de mensajes. En Linux se mantienen las conexiones que no cambian al aplicar un perfil y la detección de aplicaciones usa eventos de KWin o X11. En Windows el chat animado reutiliza una superficie de dibujo. Consulta las [mediciones y pruebas frente a 2.0](PRUEBAS.md).
 
 El panel oscuro reúne General, Superposición, Chat, Twitch, OBS, Perfiles, Atajos y Diagnóstico. Los cambios visuales se previsualizan en el escritorio. Guarda y bloquea para dejar pasar los clics al juego.
 
@@ -45,7 +47,7 @@ En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre
 
 ## Chat de Twitch
 
-Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Las imágenes de las insignias sustituyen las etiquetas al cargarse y conservan la antigüedad de la suscripción. Mirador usa Helix con sesión y consulta el catálogo público de IVR si falta la sesión o falla Helix. La caché mantiene hasta 256 imágenes en memoria. En disco conserva hasta 1024 archivos o 64 MiB durante 30 días. Comprueba su integridad al leerlos y descarta las entradas dañadas. Solo almacena imágenes y sus sumas de comprobación. Puedes vaciarla con Mirador cerrado siguiendo [LEEME.txt](LEEME.txt). Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
+Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Las imágenes de las insignias sustituyen las etiquetas al cargarse y conservan la antigüedad de la suscripción. Mirador usa Helix con sesión y consulta el catálogo público de IVR si falta la sesión o falla Helix. La caché mantiene hasta 256 imágenes con un presupuesto estimado de 32 MiB en memoria. En disco conserva hasta 1024 archivos o 64 MiB durante 30 días. Comprueba su integridad al leerlos y descarta las entradas dañadas. Los catálogos de nombres e identificadores ocupan hasta 16 MiB adicionales en disco. Se reutilizan durante diez minutos y pueden servir de respaldo durante siete días ante errores de red. La caché no guarda conversaciones. Puedes vaciarla con Mirador cerrado siguiendo [LEEME.txt](LEEME.txt). Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
 
 Además de Twitch, se consultan los catálogos globales y del canal de **7TV, BetterTTV y FrankerFaceZ**. Escribe el nombre exacto de cada emote, separado por espacios. Twitch tiene prioridad sobre los demás. Cuando hay coincidencias entre terceros, primero se buscan los del canal y luego los globales. Dentro de cada grupo el orden es 7TV, BTTV y FFZ.
 
@@ -76,11 +78,11 @@ Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas
 
 ## Publicar una versión
 
-Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la versión 2.0 ejecuta
+Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la versión 2.3 ejecuta
 
 ```sh
-git tag -a v2.0 -m "Mirador 2.0"
-git push forgejo refs/tags/v2.0
+git tag -a v2.3 -m "Mirador 2.3"
+git push forgejo refs/tags/v2.3
 ```
 
 El espejo de Forgejo envía la etiqueta a GitHub. [GitHub Actions](https://github.com/Gente-del-Condado/mirador/actions/workflows/release.yml) usa ese commit para compilar ambos paquetes y ejecutar las pruebas. Acepta versiones como `v1.10`, `2.0.1` y `v2.0.1-rc.1`. Las versiones con sufijo se marcan como preliminares. La versión de la interfaz y de los paquetes se toma de la etiqueta.
@@ -89,4 +91,4 @@ El flujo comprueba que la etiqueta apunta al mismo commit en ambos servidores. P
 
 Las ejecuciones en `main` generan paquetes de prueba y consultan los permisos sin publicar. Para probar también la subida, selecciona `main` en **Run workflow**. Esta prueba manual sube los tres archivos a un borrador temporal en cada servidor, verifica los adjuntos y retira los borradores sin publicar ni crear etiquetas. Si seleccionas una etiqueta se intentará publicar esa versión.
 
-El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v2.0 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.
+El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v2.3 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.

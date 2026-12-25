@@ -21,7 +21,7 @@ sealed class Twitch {
     public Twitch(string datos,Action<string> guardar,HttpMessageHandler handler=null) {
         this.guardar=guardar;
         http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(10)};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.3");
         string[] partes=datos.Split('\n');
         if(partes.Length==3){id=partes[0];acceso=partes[1];refresh=partes[2];}
     }

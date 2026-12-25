@@ -388,7 +388,7 @@ class Mirador(QWidget, Perfiles, Estudio):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 2.2")
+        self.setWindowTitle("Mirador 2.3")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))

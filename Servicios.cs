@@ -9,7 +9,7 @@ using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 
 static class Servicios {
-    public const string VersionActual="2.2";
+    public const string VersionActual="2.3";
     const string repo="https://github.com/Gente-del-Condado/mirador/releases/";
     [DataContract] class Release {
         [DataMember] public string tag_name {get;set;}

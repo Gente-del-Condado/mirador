@@ -1,0 +1,39 @@
+Mirador 2.0
+reposo_ms_3s 4.95
+texto 9a40038491170645
+100 capturas texto 1203.97 [1205.11, 1203.97, 1201.49, 1200.67, 1294.29]
+animado 800d52b88e883077
+100 capturas 30 GIF 1324.52 [1293.44, 1324.52, 1327.2, 1304.71, 1339.96]
+animacion_ms_5s 1239.17 frames 2640
+siguiente b8bcc161edf6058c
+10000 mensajes 2193.09 ms 91344 KiB
+10000 mensajes 2136.73 ms 90968 KiB
+10000 mensajes 2120.3 ms 90972 KiB
+rss_kib 90972 peak_kib 90988
+Mirador 2.3
+reposo_ms_3s 4.43
+texto 6cfa5a87a6ee2936
+100 capturas texto 39.7 [37.34, 34.66, 41.44, 39.7, 41.49]
+animado f12fed391988599c
+100 capturas 30 GIF 73.38 [72.24, 71.37, 77.29, 74.05, 73.38]
+animacion_ms_5s 150.78 frames 2730
+siguiente 7bfc37b399c66ec6
+10000 mensajes 197.67 ms 93472 KiB
+10000 mensajes 132.65 ms 94580 KiB
+10000 mensajes 133.79 ms 94708 KiB
+rss_kib 94708 peak_kib 94120
+Resistencia 2.3
+10 88220 KiB
+20 88344 KiB
+30 88412 KiB
+40 88476 KiB
+50 88488 KiB
+60 88504 KiB
+70 88512 KiB
+80 88520 KiB
+90 88524 KiB
+100 88524 KiB
+110 88548 KiB
+120 88556 KiB
+OK perfiles, sesiones independientes, renovación de GIF y cambio de canal
+OK seis cambios de intervalo y dos reconexiones de OBS
