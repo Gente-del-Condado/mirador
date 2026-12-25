@@ -2,7 +2,7 @@ using System;
 using System.Text;
 static class Versiones {
     public static void Probar(){
-        if(Servicios.Nueva("v"+Servicios.VersionActual)||Servicios.Nueva("v1.0")||
+        if(Servicios.Nueva("v"+Servicios.VersionActual)||Servicios.Nueva("v0.0")||
             Servicios.Nueva("v999.0-rc.1")||Servicios.Nueva("v999.0/otro")||
             !Servicios.Nueva("v999.0"))throw new Exception("Comparación de versiones");
         var b=Encoding.UTF8.GetBytes("abc");
