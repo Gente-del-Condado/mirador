@@ -1,4 +1,61 @@
-MIRADOR  |  Windows y Linux 1.9
+MIRADOR  |  Windows y Linux 2.0
+
+NOVEDADES Y PRIMEROS PASOS
+Abre General, escribe el canal y elige Guardar y bloquear. En Superposición
+puedes alternar iconos y texto, cambiar la orientación, ajustar la opacidad
+de cada elemento y ocultar las salidas inactivas. El círculo representa
+la grabación y las ondas representan la emisión.
+
+En Chat activa la vista y ajusta la fuente, el contorno, la sombra, los
+colores por rol y el tamaño de emotes e insignias. Puedes añadir otro
+nombre para las menciones. El desvanecimiento usa los últimos segundos
+de cada mensaje. Si su duración es 0 no desaparece por tiempo.
+
+PERFILES AUTOMÁTICOS
+En Perfiles activa la detección y escribe nombres separados por comas.
+Por ejemplo, escribe cs2.exe en el perfil 1 y Minecraft en el 2. Se usa
+la primera coincidencia exacta sin distinguir mayúsculas ni el sufijo .exe.
+En Windows se compara el proceso y en Linux la clase de la ventana.
+Elige un perfil para las demás aplicaciones o 0 para conservar el actual.
+Un cambio manual dura hasta que cambias de aplicación. La detección
+se suspende al editar. En KDE Wayland requiere KWin 6 con scripts por
+D-Bus. En X11 requiere xprop. Si tu escritorio no permite leer la ventana
+activa puedes seguir usando los atajos.
+
+Exportar guarda un solo perfil en JSON. Guarda los cambios antes de
+exportar. Importar permite reemplazar el perfil activo. Se incluyen
+posiciones, estilo, tiempo de actualización y nombre de la fuente de OBS.
+La cuenta, el canal, las contraseñas, las reglas y los atajos son locales.
+Las fuentes tipográficas y de OBS deben existir en el equipo de destino.
+
+OBS AVANZADO
+Selecciona primero una fuente de audio en OBS. Puedes mostrar escena,
+duraciones, bitrate y fotogramas omitidos de la salida de emisión. La tasa
+se estima a partir de dos lecturas de los bytes enviados. Los avisos de
+silencio durante el directo y de interrupción de grabación son opcionales.
+Si OBS no informa de la transición de parada, una parada manual puede
+parecer inesperada. El estado de reconexión se muestra en ámbar.
+
+ACTUALIZACIONES
+En General puedes iniciar Mirador con el sistema, buscar versiones al
+abrir o comprobarlas manualmente. La descarga opcional usa la publicación
+estable de GitHub y verifica SHA-256 antes de guardar el paquete. La ruta
+aparece en General. Para instalarlo cierra Mirador y extrae el paquete.
+En Diagnóstico puedes vaciar la caché en disco. Las imágenes que ya
+están en memoria permanecen hasta cerrar la aplicación o renovar el chat.
+
+CACHÉ DEL CHAT
+Mirador reutiliza emotes e insignias entre sesiones. Guarda hasta 256
+imágenes en memoria y hasta 1024 archivos o 64 MiB en disco. Las imágenes
+caducan tras 30 días. Si quieres vaciar la caché, cierra Mirador y borra
+solo la carpeta imagenes-v1 de tu usuario.
+
+Windows    %LOCALAPPDATA%\Mirador\imagenes-v1
+Linux      ~/.cache/mirador/imagenes-v1
+Si has definido XDG_CACHE_HOME en Linux, reemplaza ~/.cache por esa ruta.
+
+El contador y OBS siguen funcionando cuando el chat está quieto. En Linux
+el servicio se reinicia si se interrumpe y recupera los ajustes activos.
 
 PERFILES POR JUEGO
 Usa el menú Perfiles del icono violeta o el selector de Linux. El perfil 1
@@ -17,7 +74,7 @@ Con los ajustes cerrados, usa Ctrl + Mayús + 1 a 5 (fila de números)
 o cambia cada combinación desde Configurar atajos.
 
 Windows · Menú del icono violeta → Perfiles → Configurar atajos.
-Linux KDE · Diagnóstico → Activar atajos globales de KDE → Configurar atajos.
+Linux KDE · Atajos → Activar atajos globales de KDE → Configurar atajos.
 
 Pulsa en cada campo, teclea la combinación y guarda. Puedes intercambiar
 dos atajos en la misma operación. Usa Supr en Windows o la X en KDE para
@@ -64,7 +121,7 @@ En Diagnóstico puedes consultar el modo de ventana elegido.
 Abre Mirador de nuevo o usa el icono violeta para editar las ventanas.
 Para abrir la pestaña Chat usa ./Mirador --chat. Puedes asignar estos
 comandos a los atajos que prefieras desde los ajustes del escritorio.
-Si hay varios monitores en Wayland, usa Pantalla en Twitch y Chat.
+Si hay varios monitores en Wayland, usa Pantalla en Superposición y Chat.
 Elige Guardar y bloquear cuando termines. Para cerrar la aplicación pulsa
 Salir. La configuración de Windows y la de Linux son independientes.
 
@@ -83,7 +140,7 @@ y selecciona la que usas como micrófono. Guarda los cambios.
 Solo conecta a OBS WebSocket 5 en el mismo equipo (127.0.0.1).
 La contraseña de Windows se guarda cifrada mediante DPAPI.
 
-Junto al micrófono, REC en rojo indica grabación y LIVE en verde indica
+En modo texto, REC en rojo indica grabación y LIVE en verde indica
 emisión desde OBS. Pueden encenderse a la vez. Gris indica inactividad y
 un signo de interrogación indica que falta información. PAUSA en amarillo
 indica una grabación pausada. Los puntos suspensivos en amarillo indican
@@ -94,7 +151,7 @@ Verde indica que OBS no tiene la fuente silenciada. Rojo tachado significa
 silenciada en OBS. Gris significa sin datos o sin conexión. Mirador observa
 el silencio del mezclador. No mide volumen ni detecta el interruptor físico
 del micrófono. No altera fuentes, escenas, grabaciones ni emisiones.
-Recibe los cambios por eventos, los verifica cada 10 segundos y vuelve a
+Recibe los cambios por eventos, los verifica cada 10 segundos (2 con métricas) y vuelve a
 conectar si OBS se reinicia. Si renombras una fuente, selecciónala de nuevo.
 
 CHAT DE TWITCH

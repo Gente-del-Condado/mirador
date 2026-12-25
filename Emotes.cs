@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -62,9 +63,9 @@ static class Emotes {
         return partes;
     }
     static readonly HttpClient http=new HttpClient{Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=2097152};
-    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.10");}
+    static Emotes(){http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.0");}
     static readonly SemaphoreSlim cupo=new SemaphoreSlim(4);
-    static bool Valida(byte[] b){
+    internal static bool Valida(byte[] b){
         if(b.Length<24)return false;
         int w,h;
         if(b[0]==71 && b[1]==73 && b[2]==70){
@@ -74,19 +75,32 @@ static class Emotes {
         }else return false;
         return w>0&&h>0&&w<=512&&h<=512;
     }
-    public static async Task<byte[]> Descargar(string id){
-        await cupo.WaitAsync().ConfigureAwait(false);
+    static readonly DiscoImagenes disco=new DiscoImagenes(DiscoImagenes.Ruta());
+    public static int Limpiar(){return disco.Limpiar();}
+    public static Task<byte[]> Descargar(string id){return Obtener(id,CancellationToken.None);}
+    public static async Task<byte[]> Obtener(string id,CancellationToken ct){
+        await cupo.WaitAsync(ct).ConfigureAwait(false);
         try{
             string url=Proveedores.Url(id);
             for(int intento=0;intento<2;intento++){
+                ct.ThrowIfCancellationRequested();
+                var guardada=await Task.Run(()=>disco.Leer(url),ct).ConfigureAwait(false);
+                if(guardada!=null)return guardada;
                 try{
-                    var b=await http.GetByteArrayAsync(url).ConfigureAwait(false);
-                    if(Valida(b))return b;
-                }catch(HttpRequestException){}catch(TaskCanceledException){}
+                    using(var r=await http.GetAsync(url,ct).ConfigureAwait(false)){
+                        if(r.IsSuccessStatusCode){
+                            var b=await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                            if(Valida(b)){
+                                await Task.Run(()=>disco.Guardar(url,b),ct).ConfigureAwait(false);
+                                return b;
+                            }
+                        }
+                    }
+                }catch(HttpRequestException){}catch(TaskCanceledException){ct.ThrowIfCancellationRequested();}
                 if(intento==0){
                     if(id.StartsWith("badge:"))url=url.Substring(0,url.Length-1)+"1";
                     else if(!id.Contains(":"))url=url.Replace("/default/dark/1.0","/static/dark/2.0");
-                    await Task.Delay(250).ConfigureAwait(false);
+                    await Task.Delay(250,ct).ConfigureAwait(false);
                 }
             }
             return null;
@@ -94,11 +108,108 @@ static class Emotes {
     }
 }
 
+// Solo imágenes. Cada archivo lleva la suma de su contenido y se publica
+// mediante un cambio de nombre tras completar la escritura.
+sealed class DiscoImagenes {
+    readonly string ruta;
+    readonly long limite;
+    readonly object candado=new object();
+    long usados;
+    int cantidad;
+    bool iniciado;
+    public static string Ruta(){
+        bool win=Environment.OSVersion.Platform==PlatformID.Win32NT;
+        string baseDir=Environment.GetEnvironmentVariable(win?"LOCALAPPDATA":"XDG_CACHE_HOME");
+        if(string.IsNullOrEmpty(baseDir)||!Path.IsPathRooted(baseDir)){
+            baseDir=Environment.GetFolderPath(win?Environment.SpecialFolder.LocalApplicationData:Environment.SpecialFolder.UserProfile);
+            if(string.IsNullOrEmpty(baseDir))return null;
+            if(!win)baseDir=Path.Combine(baseDir,".cache");
+        }
+        return Path.Combine(baseDir,win?"Mirador":"mirador","imagenes-v1");
+    }
+    public DiscoImagenes(string ruta,long limite=64*1024*1024){this.ruta=ruta;this.limite=limite;}
+    static byte[] Suma(byte[] b){
+        using(var sha=System.Security.Cryptography.SHA256.Create())return sha.ComputeHash(b);
+    }
+    string Archivo(string url){
+        return Path.Combine(ruta,BitConverter.ToString(Suma(System.Text.Encoding.UTF8.GetBytes(url))).Replace("-","")+".img");
+    }
+    void Revisar(long reserva){
+        var dir=Directory.CreateDirectory(ruta);
+        foreach(var tmp in dir.GetFiles("*.img.*.tmp")){
+            if(Regex.IsMatch(tmp.Name,@"^[A-F0-9]{64}\.img\.[a-f0-9]{32}\.tmp$") &&
+               tmp.LastWriteTimeUtc<DateTime.UtcNow.AddDays(-1))tmp.Delete();
+        }
+        var archivos=new List<FileInfo>();
+        usados=0;cantidad=0;
+        var fecha=DateTime.UtcNow.AddDays(-30);
+        foreach(var f in dir.GetFiles("*.img")){
+            if(!Regex.IsMatch(f.Name,@"^[A-F0-9]{64}\.img$"))continue;
+            if(f.LastWriteTimeUtc<fecha){f.Delete();continue;}
+            usados+=f.Length;cantidad++;archivos.Add(f);
+        }
+        archivos.Sort((a,b)=>a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc));
+        foreach(var f in archivos){
+            if(usados+reserva<=limite && cantidad+(reserva>0?1:0)<=1024)break;
+            usados-=f.Length;cantidad--;f.Delete();
+        }
+        iniciado=true;
+    }
+    public int Limpiar(){
+        lock(candado){
+            iniciado=false;int n=0;
+            if(!Directory.Exists(ruta))return 0;
+            foreach(var f in new DirectoryInfo(ruta).GetFiles("*.img")){
+                if(!Regex.IsMatch(f.Name,@"^[A-F0-9]{64}\.img$"))continue;
+                f.Delete();n++;
+            }
+            return n;
+        }
+    }
+    public byte[] Leer(string url){
+        if(ruta==null)return null;
+        lock(candado)try{
+            if(!iniciado)Revisar(0);
+            var f=new FileInfo(Archivo(url));
+            if(!f.Exists)return null;
+            if(f.Length>=56 && f.Length<=2097152+32 && f.LastWriteTimeUtc>=DateTime.UtcNow.AddDays(-30)){
+                using(var r=new BinaryReader(f.OpenRead())){
+                    var firma=r.ReadBytes(32);
+                    var b=r.ReadBytes((int)f.Length-32);
+                    if(Emotes.Valida(b)&&System.Linq.Enumerable.SequenceEqual(firma,Suma(b)))return b;
+                }
+            }
+            f.Delete();iniciado=false;
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+        return null;
+    }
+    public void Guardar(string url,byte[] b){
+        if(ruta==null||b.Length+32>limite||b.Length>2097152||!Emotes.Valida(b))return;
+        lock(candado)try{
+            string destino=Archivo(url);
+            if(File.Exists(destino))return;
+            if(!iniciado||usados+b.Length+32>limite||cantidad>=1024)Revisar(b.Length+32);
+            string tmp=destino+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                using(var w=new BinaryWriter(File.Open(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))){
+                    w.Write(Suma(b));w.Write(b);
+                }
+                File.Move(tmp,destino);
+                usados+=b.Length+32;cantidad++;
+            }finally{if(File.Exists(tmp))File.Delete(tmp);}
+        }catch(IOException){iniciado=false;}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+    }
+}
+
 // Las descargas pendientes también ocupan una plaza. El chat sigue aceptando
 // imágenes nuevas cuando la caché se llena, sin lanzar una cola ilimitada.
 sealed class CacheChat {
     readonly Func<string,Task<byte[]>> descargar;
-    public CacheChat(Func<string,Task<byte[]>> descargar=null){this.descargar=descargar??Emotes.Descargar;}
+    readonly CancellationToken ct;
+    public CacheChat(Func<string,Task<byte[]>> descargar=null,CancellationToken ct=default(CancellationToken)){
+        this.ct=ct;
+        this.descargar=descargar??(id=>Emotes.Obtener(id,ct));
+    }
     readonly HashSet<string> pendientes=new HashSet<string>();
     readonly LinkedList<string> recientes=new LinkedList<string>();
     readonly Dictionary<string,LinkedListNode<string>> indice=new Dictionary<string,LinkedListNode<string>>();
@@ -108,12 +219,23 @@ sealed class CacheChat {
             if(indice.TryGetValue(id,out nodo)){
                 recientes.Remove(nodo);recientes.AddLast(nodo);return;
             }
-            if(pendientes.Count>=256||!pendientes.Add(id))return;
+            if(ct.IsCancellationRequested||pendientes.Count>=256||!pendientes.Add(id))return;
         }
-        byte[] bytes=await descargar(id);
+        byte[] bytes=null;
+        try{bytes=await descargar(id);}
+        catch(OperationCanceledException){}
+        catch(HttpRequestException){}
+        catch(IOException){}
+        catch(ArgumentException){}
+        finally{
+            if(bytes==null){
+                lock(pendientes)pendientes.Remove(id);
+            }
+        }
+        if(bytes==null)return;
         lock(pendientes){
             pendientes.Remove(id);
-            if(bytes==null)return;
+            if(ct.IsCancellationRequested)return;
             if(indice.Count>=256){
                 string viejo=recientes.First.Value;
                 recientes.RemoveFirst();indice.Remove(viejo);

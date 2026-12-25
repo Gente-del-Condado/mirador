@@ -1,0 +1,16 @@
+Mirador 1.11.0.0 - Windows. Mensajes de prueba, imagenes de Internet
+Reposo 2500 ms, ticks 1.10.1=53 1.11=0
+Antes de los catalogos de emotes: 25 badge:3267646d-33f0-4b17-b3df-f923a41db1d0 badge:5527c58c-fb7d-422d-b71b-f309dcb85cc1 badge:973f6fec-ce47-4d47-9582-ece75f3c7296 badge:b817aba4-fad8-49e2-b88a-7cc744dfa6ec emotesv2_3a5b59f49ec2433bb76a0071ec4997bb
+HTTP normal Kappa 1242 bytes 25 / sin proxy Kappa 1242 bytes 25
+Descarga Mirador 1242
+Cache badge:3267646d-33f0-4b17-b3df-f923a41db1d0 badge:5d9f2208-5dd8-11e7-8513-2ff4adfae661 badge:b817aba4-fad8-49e2-b88a-7cc744dfa6ec 25 badge:5527c58c-fb7d-422d-b71b-f309dcb85cc1 emotesv2_3a5b59f49ec2433bb76a0071ec4997bb badge:973f6fec-ce47-4d47-9582-ece75f3c7296
+IVR canal 200 bytes 8727 contiene sub True / global 200 bytes 320042 contiene sub False /
+Visibles: 25 7gif:01FHPDFPMG000DWASEV07BSCYM badge:3267646d-33f0-4b17-b3df-f923a41db1d0 badge:5527c58c-fb7d-422d-b71b-f309dcb85cc1 badge:973f6fec-ce47-4d47-9582-ece75f3c7296 badge:b817aba4-fad8-49e2-b88a-7cc744dfa6ec bttv:566ca38765dbbdab32ec0560 emotesv2_3a5b59f49ec2433bb76a0071ec4997bb ffz:9
+Filas: 4
+Imagenes cargadas: badge:3267646d-33f0-4b17-b3df-f923a41db1d0 badge:5d9f2208-5dd8-11e7-8513-2ff4adfae661 badge:b817aba4-fad8-49e2-b88a-7cc744dfa6ec 25 badge:5527c58c-fb7d-422d-b71b-f309dcb85cc1 emotesv2_3a5b59f49ec2433bb76a0071ec4997bb badge:973f6fec-ce47-4d47-9582-ece75f3c7296 ffz:9 bttv:566ca38765dbbdab32ec0560 7gif:01FHPDFPMG000DWASEV07BSCYM
+OK animacion Twitch
+OK borrado y emote sin posiciones
+OK cache en disco con HTTP cerrado 10
+OK pausa, reanudacion, rafaga 180, limite 100 y caducidad
+TODO OK
+FIN

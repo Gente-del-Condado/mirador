@@ -7,7 +7,7 @@ using System.Net.WebSockets;
 using System.Collections.Generic;
 
 class Mensaje {
-    public string Autor,Texto,Color,Id,Usuario,Emotes,Roles,Badges,Sala;
+    public string Respuesta,Autor,Texto,Color,Id,Usuario,Emotes,Roles,Badges,Sala;
     public string[] Iconos=new string[0],RolesIconos=new string[0];
     public Mensaje Copia(){return (Mensaje)MemberwiseClone();}
     public Proveedores Catalogos;
@@ -89,12 +89,13 @@ static class Chat {
                 recibir(accion,m);
                 if(accion!="mensaje" || String.IsNullOrEmpty(m.Sala) || cargando || DateTime.UtcNow<reintentar)return;
                 cargando=true;
-                twitch.Insignias(m.Sala,ct).ContinueWith(t=>{
+                bool completo=true;
+                twitch.CargarInsignias(m.Sala,ct,()=>completo=false).ContinueWith(t=>{
                     lock(guardia){
                         cargando=false;
                         if(ct.IsCancellationRequested)return;
                         bool ok=t.Status==TaskStatus.RanToCompletion && t.Result.Count>0;
-                        reintentar=DateTime.UtcNow.AddSeconds(ok?600:15);
+                        reintentar=DateTime.UtcNow.AddSeconds(ok&&completo?600:30);
                         if(!ok)return;
                         foreach(var item in t.Result)mapa[item.Key]=item.Value;
                         for(int i=0;i<recientes.Count;i++){
@@ -137,18 +138,10 @@ static class Chat {
         if(Tag(tags,"mod")=="1" && !badges.Contains("moderator/"))badges+=",moderator/1";
         if(Tag(tags,"vip")=="1" && !badges.Contains("vip/"))badges+=",vip/1";
         if(Tag(tags,"subscriber")=="1" && !badges.Contains("subscriber/") && !badges.Contains("founder/"))badges+=",subscriber/0";
-        recibir("mensaje",new Mensaje{Roles=Roles(tags),Badges=badges.Trim(','),Sala=Tag(tags,"room-id"),Autor=nombre,Texto=texto,Color=Tag(tags,"color"),Id=Tag(tags,"id"),Usuario=Tag(tags,"user-id"),Emotes=Tag(tags,"emotes")});
+        recibir("mensaje",new Mensaje{Respuesta=Tag(tags,"reply-parent-display-name"),Roles=Roles(tags),Badges=badges.Trim(','),Sala=Tag(tags,"room-id"),Autor=nombre,Texto=texto,Color=Tag(tags,"color"),Id=Tag(tags,"id"),Usuario=Tag(tags,"user-id"),Emotes=Tag(tags,"emotes")});
     }
     public static async Task Escuchar(string canal,Action<string,Mensaje> recibir,CancellationToken ct){
         if(Canal.Nombre(canal)!=canal||canal=="")return;
-        var catalogos=new Proveedores(ct);
-        Action<Task> refrescar=t=>{if(!ct.IsCancellationRequested)recibir("catalogos",null);};
-        Task globales=catalogos.Cargar("").ContinueWith(refrescar,TaskScheduler.Default);
-        Task canalEmotes=null;
-        Action<string,Mensaje> enviar=(a,m)=>{
-            if(m!=null)m.Catalogos=catalogos;
-            recibir(a,m);
-        };
         int espera=3;
         while(!ct.IsCancellationRequested){
             try{
@@ -158,6 +151,14 @@ static class Chat {
                         limite.CancelAfter(12000);
                         await ws.ConnectAsync(new Uri("wss://irc-ws.chat.twitch.tv:443/"),limite.Token);
                     }
+                    var catalogos=new Proveedores(ct);
+                    Action<Task> refrescar=t=>{if(!ct.IsCancellationRequested)recibir("catalogos",null);};
+                    Task globales=catalogos.Cargar("").ContinueWith(refrescar,TaskScheduler.Default);
+                    Task canalEmotes=null;
+                    Action<string,Mensaje> enviar=(a,m)=>{
+                        if(m!=null)m.Catalogos=catalogos;
+                        recibir(a,m);
+                    };
                     await Escribir(ws,"CAP REQ :twitch.tv/tags twitch.tv/commands",ct);
                     await Escribir(ws,"PASS SCHMOOPIIE",ct);
                     await Escribir(ws,"NICK justinfan"+new Random().Next(100000,9999999),ct);

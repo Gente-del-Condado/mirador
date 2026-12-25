@@ -8,6 +8,6 @@
     <Version Condition="'$(MIRADOR_VERSION)' != ''">$(MIRADOR_VERSION)</Version>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Canal.cs;../Chat.cs;../Proveedores.cs;../Emotes.cs;../Obs.cs;../Sondeo.cs;../Twitch.cs" />
+    <Compile Include="../Canal.cs;../Chat.cs;../Proveedores.cs;../Emotes.cs;../Obs.cs;../Sondeo.cs;../Twitch.cs;../Servicios.cs" />
   </ItemGroup>
 </Project>

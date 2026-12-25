@@ -91,6 +91,7 @@ partial class Mirador : Form {
     }
     protected override bool ShowWithoutActivation { get {return true;} }
     public Mirador() {
+        LeerEstilo();
         Text="Mirador"; FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
         StartPosition=FormStartPosition.Manual; AutoScaleMode=AutoScaleMode.None;
         Location=new Point((int)cfg.GetValue("X",32),(int)cfg.GetValue("Y",72));
@@ -119,16 +120,21 @@ partial class Mirador : Form {
             AtajosPerfiles();
             RegisterHotKey(Handle,2,0x4003,(uint)Keys.F10);
             capas.Tick+=(sender,args)=>RevisarCapas();capas.Start();
+            juegos.Tick+=(origen,args)=>DetectarJuego();juegos.Enabled=(int)cfg.GetValue("Automatico",0)==1;
             IniciarObs();ArrancarChat();
+            if((int)cfg.GetValue("BuscarVersion",0)==1)Buscar((int)cfg.GetValue("BajarVersion",0)==1);
             if(canal=="") Configurar(); else Actualizar();
         };
-        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();capas.Dispose();for(int i=1;i<=TotalPerfiles;i++)UnregisterHotKey(Handle,10+i);UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
+        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();juegos.Dispose();capas.Dispose();for(int i=1;i<=TotalPerfiles;i++)UnregisterHotKey(Handle,10+i);UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
         MouseDown+=(s,e)=>{if(editar && e.Button==MouseButtons.Left){inicio=e.Location;arrastre=true;Capture=true;}};
         MouseMove+=(s,e)=>{if(arrastre && editar)Location=new Point(Left+e.X-inicio.X,Top+e.Y-inicio.Y);};
-        MouseUp+=(s,e)=>{arrastre=false;Capture=false;};
+        MouseUp+=(s,e)=>{AjustarBorde(this);arrastre=false;Capture=false;};
         MouseCaptureChanged+=(s,e)=>{if(!Capture)arrastre=false;};
     }
     protected override void WndProc(ref Message m) {
+        if(m.Msg==0x007e && IsHandleCreated && !IsDisposed){
+            BeginInvoke(new Action(()=>{if(!IsDisposed){Pintar();if(chat!=null)chat.sucio=true;}}));
+        }
         if(m.Msg==0x312){
             int id=m.WParam.ToInt32();if(id>=11 && id<=10+TotalPerfiles){CambiarPerfil(id-10);return;}
             bool esChat=m.WParam.ToInt32()==2;
@@ -145,7 +151,7 @@ partial class Mirador : Form {
     int consultas;
     void Diagnostico(){
         if(panel!=null){panel.Activate();return;}
-        var f=panel=new Form{Text="Mirador 1.9 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
+        var f=panel=new Form{Text="Mirador 2.0 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(490,524),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
         var resumen=new Label{Dock=DockStyle.Fill,Padding=new Padding(18),AutoEllipsis=true};
@@ -195,59 +201,6 @@ partial class Mirador : Form {
         cfg.SetValue("X",Left);cfg.SetValue("Y",Top);cfg.SetValue("Canal",canal);
         cfg.SetValue("Tamano",pixels);cfg.SetValue("Color",tinta.ToArgb());GuardarPerfil();
     }
-    void Configurar() {
-        if(ajustes!=null){ajustes.Activate();return;}
-        editar=true; UpdateStyles(); Cursor=Cursors.SizeAll; Pintar();
-        var f=ajustes=new Form{Text="Mirador 1.9   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
-            StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
-            MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(400,392),
-            BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
-        f.Controls.Add(new Label{Text="Canal de Twitch",Left=20,Top=17,AutoSize=true});
-        var nombre=new TextBox{Text=canal,Left=20,Top=43,Width=360};
-        f.Controls.Add(nombre);
-        var tam=new NumericUpDown{Minimum=18,Maximum=96,Value=pixels,Left=20,Top=87,Width=72};
-        tam.ValueChanged+=(s,e)=>{pixels=(int)tam.Value;Pintar();};
-        f.Controls.Add(tam);VincularRueda(f,this,tam);
-        f.Controls.Add(new Label{Text="px",Left=97,Top=90,AutoSize=true});
-        var color=new Button{Text="Color del número",Left=201,Top=82,Width=179,Height=34,FlatStyle=FlatStyle.Flat,ForeColor=tinta,BackColor=tinta.GetBrightness()<0.45?Color.White:f.BackColor};
-        color.Click+=(s,e)=>{using(var d=new ColorDialog{Color=tinta,FullOpen=true})if(d.ShowDialog(f)==DialogResult.OK){
-            tinta=color.ForeColor=d.Color;color.BackColor=tinta.GetBrightness()<0.45?Color.White:f.BackColor;Pintar();}};
-        f.Controls.Add(color);
-        f.Controls.Add(new Label{Text="Actualizar cada",Left=20,Top=137,AutoSize=true});
-        var intervalo=new NumericUpDown{Minimum=MinSegundos,Maximum=MaxSegundos,
-            Value=intervaloMs/1000,Left=201,Top=134,Width=82};
-        f.Controls.Add(intervalo);
-        f.Controls.Add(new Label{Text="segundos",Left=292,Top=137,AutoSize=true});
-        var conectar=new Button{Text="Conectar Twitch…",Left=20,Top=177,Width=175,Height=37,FlatStyle=FlatStyle.Flat};
-        var micro=new Button{Text="Micrófono de OBS…",Left=205,Top=177,Width=175,Height=37,FlatStyle=FlatStyle.Flat};
-        micro.Click+=(s,e)=>ConfigurarObs();f.Controls.Add(micro);
-        var btnChat=new Button{Text="Chat de Twitch   ·   Ctrl + Alt + F10",Left=20,Top=223,Width=360,Height=37,FlatStyle=FlatStyle.Flat};
-        btnChat.Click+=(s,e)=>AjustarChat();f.Controls.Add(btnChat);
-        conectar.Click+=(s,e)=>Conectar();f.Controls.Add(conectar);
-        f.Controls.Add(new Label{Text="Arrastra el contador. Rueda para cambiar la letra.\nCtrl + Alt + F9 para editar o bloquear.",Left=20,Top=276,Width=370,Height=51});
-        var ok=new Button{Text="Guardar y bloquear",Left=20,Top=334,Width=360,Height=40,BackColor=Color.FromArgb(108,65,215),FlatStyle=FlatStyle.Flat};
-        ok.FlatAppearance.BorderSize=0;f.Controls.Add(ok);f.AcceptButton=ok;
-        bool guardar=false;
-        ok.Click+=(s,e)=>{if(Canal.Nombre(nombre.Text)==""){MessageBox.Show(f,"Introduce el nombre del canal de Twitch.","Mirador");return;} guardar=true;f.Close();};
-        var pos=Location;int px=pixels;Color old=tinta;
-        f.AutoScaleDimensions=new SizeF(96,96);f.AutoScaleMode=AutoScaleMode.Dpi;
-        f.FormClosed+=(s,e)=>{
-            if(IsDisposed || Disposing)return;
-            if(guardar){
-                int previo=intervaloMs;
-                intervaloMs=(int)intervalo.Value*1000;
-                cfg.SetValue("IntervaloSegundos",intervaloMs/1000);
-                string anterior=canal;
-                canal=Canal.Nombre(nombre.Text);Guardar();
-                if(anterior!=canal){if(ajustesChat!=null)ajustesChat.Close();ArrancarChat();}
-                if(anterior!=canal || previo!=intervaloMs || sondeo==null){valor="…";diagnostico="Consultando…";Actualizar();}
-            } else {pixels=px;tinta=old;Location=pos;}
-            ajustes=null;
-            if(canal==""){Close();return;}
-            editar=arrastre=false; Cursor=Cursors.Default; UpdateStyles();Pintar();
-        };
-        f.Show();nombre.SelectAll();nombre.Focus();
-    }
     void Pintar() {
         using(var path=new GraphicsPath())
         using(var tipo=new Font("Segoe UI",pixels,FontStyle.Bold,GraphicsUnit.Pixel))
@@ -256,20 +209,34 @@ partial class Mirador : Form {
             path.AddString(texto,font,(int)FontStyle.Bold,pixels,Point.Empty,StringFormat.GenericTypographic);
             var box=path.GetBounds();
             int ancho=(int)Math.Ceiling(box.Width)+20;
-            var size=new Size(ancho+(fuente==""?0:5*pixels+2),pixels+18);
+            bool vertical=Si("vertical");
+            int bloques=Bloques();
+            int filas=(N("micro")>0?1:0)+(Unidades("grabacion",rec)>0?1:0)+(Unidades("directo",live)>0?1:0);
+            int anchoBase=vertical&&bloques>0?Math.Max(ancho,2*pixels+12):ancho+bloques*pixels;
+            int altoBase=pixels+18+(vertical&&bloques>0?filas*pixels:0);
+            int extraPx=Math.Max(12,pixels/2);
+            var size=new Size(anchoBase,altoBase);
+            if(datosObs!="")using(var extra=new Font("Segoe UI",extraPx,FontStyle.Bold,GraphicsUnit.Pixel)){
+                size.Width=Math.Min(Screen.FromPoint(Location).WorkingArea.Width,Math.Max(anchoBase,TextRenderer.MeasureText(datosObs,extra).Width+15));
+                size.Height+=extraPx*2;
+            }
             using(var mat=new Matrix()){
-                mat.Translate(10-box.X,(size.Height-box.Height)/2-box.Y);path.Transform(mat);
+                mat.Translate(10-box.X,(pixels+18-box.Height)/2-box.Y);path.Transform(mat);
             }
             var area=Screen.FromPoint(Location).WorkingArea;
             var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
             using(var bmp=new Bitmap(size.Width,size.Height)){
                 using(var g=Graphics.FromImage(bmp))
-                using(var pen=new Pen(tinta.GetBrightness()<0.35?Color.White:Color.Black,Math.Max(3,pixels/9f)){LineJoin=LineJoin.Round})
-                using(var brush=new SolidBrush(tinta)){
+                using(var pen=new Pen(Color.FromArgb(Alfa("contador"),tinta.GetBrightness()<0.35?Color.White:Color.Black),Math.Max(3,pixels/9f)){LineJoin=LineJoin.Round})
+                using(var brush=new SolidBrush(Color.FromArgb(Alfa("contador"),tinta))){
                     g.SmoothingMode=SmoothingMode.AntiAlias;
                     if(editar)g.Clear(Color.FromArgb(215,80,54,151));
                     g.DrawPath(pen,path);g.FillPath(brush,path);
-                    if(fuente!="")DibujarMicro(g,ancho-2,9);
+                    if(datosObs!="")using(var extra=new Font("Segoe UI",extraPx,FontStyle.Bold,GraphicsUnit.Pixel)){
+                        g.FillRectangle(Brushes.Black,0,altoBase,size.Width,size.Height-altoBase);
+                        g.DrawString(datosObs,extra,Brushes.Gold,5,altoBase+1);
+                    }
+                    if(fuente!="")DibujarMicro(g,vertical?6:ancho-2,vertical?pixels+9:9);
                 }
                 var dc=CreateCompatibleDC(IntPtr.Zero);
                 var img=bmp.GetHbitmap(Color.FromArgb(0));

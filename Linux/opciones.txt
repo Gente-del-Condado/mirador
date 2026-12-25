@@ -1,0 +1,30 @@
+Superposición|contador|Opacidad del contador (%)|100|10|100
+Superposición|micro|Opacidad del micrófono (%)|100|0|100
+Superposición|grabacion|Opacidad de grabación (%)|100|0|100
+Superposición|directo|Opacidad del directo (%)|100|0|100
+Superposición|vertical|Indicadores en vertical|0|0|1
+Superposición|compacto|Iconos compactos|1|0|1
+Superposición|activos|Ocultar salidas inactivas|0|0|1
+Superposición|iman|Ajustar a los bordes|1|0|1
+Chat|opacidad|Opacidad del chat (%)|100|10|100
+Chat|familia|Tipografía|Arial
+Chat|emote|Emoticonos (%)|100|50|160
+Chat|insignia|Insignias (%)|100|50|160
+Chat|margen|Separación (px)|4|0|32
+Chat|contorno|Contorno|1|0|1
+Chat|sombra|Sombra|0|0|1
+Chat|fundido|Desvanecer al final (s)|2|0|15
+Chat|menciones|Resaltar menciones al canal|1|0|1
+Chat|usuario|Otra mención (sin @)|
+Chat|respuestas|Mostrar respuestas|1|0|1
+Chat|roles|Colores por rol|1|0|1
+Chat|modcolor|Moderación|#42E8A6
+Chat|vipcolor|VIP|#FF84BD
+Chat|subcolor|Suscripción|#CBA4FF
+OBS|escena|Escena de programa|0|0|1
+OBS|tiemporec|Tiempo de grabación|0|0|1
+OBS|tiempolive|Tiempo de emisión|0|0|1
+OBS|tasa|Bitrate de emisión|0|0|1
+OBS|perdidos|Fotogramas omitidos|0|0|1
+OBS|avisoaudio|Avisar si emito en silencio|0|0|1
+OBS|avisorec|Avisar de grabación interrumpida|0|0|1

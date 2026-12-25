@@ -21,7 +21,7 @@ sealed class Twitch {
     public Twitch(string datos,Action<string> guardar,HttpMessageHandler handler=null) {
         this.guardar=guardar;
         http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(10)};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/1.9");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirador/2.0");
         string[] partes=datos.Split('\n');
         if(partes.Length==3){id=partes[0];acceso=partes[1];refresh=partes[2];}
     }
@@ -144,7 +144,8 @@ sealed class Twitch {
     }
     async Task<Grupo[]> Grupos(string sala,bool global,CancellationToken ct){
         // El respaldo público nunca recibe el token ni el Client ID.
-        for(int intento=Conectado?0:1;intento<=1;intento++){
+        for(int intento=Conectado?0:1;intento<=2;intento++){
+            if(intento==2)await Task.Delay(900,ct).ConfigureAwait(false);
             bool oficial=intento==0;
             string url=oficial?"https://api.twitch.tv/helix/chat/badges"+(global?"/global":"?broadcaster_id="+sala)
                 :"https://api.ivr.fi/v2/twitch/badges/"+(global?"global":"channel?id="+sala);
@@ -155,7 +156,12 @@ sealed class Twitch {
                         req.Headers.Add("Client-Id",id);
                     }
                     using(var r=await http.SendAsync(req,ct).ConfigureAwait(false)){
-                        if(!r.IsSuccessStatusCode)continue;
+                        if(!r.IsSuccessStatusCode){
+                            // Reintentar una vez los fallos transitorios del respaldo.
+                            int codigo=(int)r.StatusCode;
+                            if(!oficial && codigo<500 && codigo!=408)break;
+                            continue;
+                        }
                         var raw=await r.Content.ReadAsStringAsync().ConfigureAwait(false);
                         var grupos=oficial?Leer<Catalogo>(raw).data:Leer<Grupo[]>(raw);
                         if(grupos!=null)return grupos;
@@ -163,13 +169,17 @@ sealed class Twitch {
                 }
             }catch(Exception){if(ct.IsCancellationRequested)break;}
         }
-        return new Grupo[0];
+        return null;
     }
-    public async Task<Dictionary<string,string>> Insignias(string sala,CancellationToken ct){
+    public Task<Dictionary<string,string>> Insignias(string sala,CancellationToken ct){
+        return CargarInsignias(sala,ct,()=>{});
+    }
+    public async Task<Dictionary<string,string>> CargarInsignias(string sala,CancellationToken ct,Action incompleto){
         var res=new Dictionary<string,string>();
         if(!System.Text.RegularExpressions.Regex.IsMatch(sala??"","^[0-9]{1,24}$"))return res;
         var listas=await Task.WhenAll(Grupos(sala,true,ct),Grupos(sala,false,ct)).ConfigureAwait(false);
-        foreach(var lista in listas)foreach(var grupo in lista){
+        if(listas[0]==null||listas[1]==null)incompleto();
+        foreach(var lista in listas)if(lista!=null)foreach(var grupo in lista){
             if(grupo==null || grupo.versions==null)continue;
             foreach(var v in grupo.versions){
                 if(v==null)continue;

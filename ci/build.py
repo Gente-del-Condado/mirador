@@ -30,6 +30,8 @@ def build(tag, output):
         (src/"global.json").write_text('{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}')
         for file in [*src.glob("*.cs"), src/"Linux/mirador.py", src/"LEEME.txt"]:
             text = file.read_text(encoding="utf-8")
+            if file.name == "Servicios.cs":
+                text = re.sub(r'VersionActual="[^"]+"', 'VersionActual="'+ver.split("-")[0]+'"', text)
             text = re.sub(r"(Mirador[ /]|Windows y Linux )\d+\.\d+(?:\.\d+)?(?:-[\w.-]+)?",
                           lambda m: m[1]+ver, text)
             file.write_text(text, encoding="utf-8")

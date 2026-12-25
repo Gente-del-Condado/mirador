@@ -28,6 +28,8 @@ class Pruebas:HttpMessageHandler{
     static void Check(bool ok){if(!ok)throw new Exception("Fallo de prueba");}
     static void Main(){
         ImagenesChat.Probar();
+        DiscoTest.Probar();
+        Versiones.Probar();
         string store="";
         var mock=new Pruebas();
         var t=new Twitch("",s=>store=s,mock);

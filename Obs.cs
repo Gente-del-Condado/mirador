@@ -20,7 +20,62 @@ sealed class Obs : IDisposable {
     string rec="unknown",live="unknown";
     Action<bool?,string,string,string> informar;
 
+    public static readonly string[] Campos={"escena","tiemporec","tiempolive","tasa","perdidos","avisoaudio","avisorec"};
+    string[] campos=new string[0];
+    Action<string> detalle;
+    long anteriores=-1;
+    readonly System.Diagnostics.Stopwatch reloj=System.Diagnostics.Stopwatch.StartNew();
+    long muestra;
+    DateTime avisoHasta;
+    bool deteniendo;
+    string info="";
+    bool Ver(string k){return Array.IndexOf(campos,k)>=0;}
+    void Avisos(){
+        if(detalle==null)return;
+        var lista=new List<string>();
+        if(Ver("avisoaudio")&&live=="on"&&mute==true)lista.Add("MIC SILENCIADO");
+        if(Ver("avisorec")&&avisoHasta>DateTime.UtcNow)lista.Add("GRABACIÓN INTERRUMPIDA");
+        if(live=="reconnecting")lista.Add("RECONECTANDO");
+        if(info!="")lista.Add(info);
+        detalle(string.Join("   ·   ",lista));
+    }
+    void Grabacion(XElement datos){
+        string antes=rec;
+        rec=Salida(datos,true);
+        if(rec=="changing")deteniendo=(string)datos.Element("outputState")=="OBS_WEBSOCKET_OUTPUT_STOPPING";
+        if(rec=="off"){
+            if(antes=="on"||antes=="paused")info="";
+            if((!deteniendo&&(antes=="on"||antes=="paused"))||!string.IsNullOrEmpty((string)datos.Element("outputError")))
+                avisoHasta=DateTime.UtcNow.AddSeconds(12);
+            deteniendo=false;
+        }else if(rec=="on"){deteniendo=false;avisoHasta=DateTime.MinValue;}
+    }
+    static string Duracion(XElement datos){
+        long ms=(long?)datos.Element("outputDuration")??0;
+        return string.Format("{0:00}:{1:00}:{2:00}",ms/3600000,ms/60000%60,ms/1000%60);
+    }
+    async Task Resumen(XElement grabacion,XElement emision,string nombre,CancellationToken ct){
+        var items=new List<string>();
+        if(Ver("escena")){
+            var actual=await Pedir("GetCurrentProgramScene",nombre,ct);
+            string titulo=actual==null?null:(string)actual.Element("currentProgramSceneName");
+            if(!string.IsNullOrEmpty(titulo))items.Add(titulo.Substring(0,Math.Min(40,titulo.Length)).Replace("\n"," ").Replace("\r"," "));
+        }
+        if(Ver("tiemporec")&&grabacion!=null&&(rec=="on"||rec=="paused"))items.Add("REC "+Duracion(grabacion));
+        if(emision!=null&&live=="on"){
+            if(Ver("tiempolive"))items.Add("LIVE "+Duracion(emision));
+            long bytes=(long?)emision.Element("outputBytes")??-1,ahora=reloj.ElapsedMilliseconds;
+            if(Ver("tasa")&&anteriores>=0&&bytes>=anteriores&&ahora>muestra)
+                items.Add(Math.Round((bytes-anteriores)*8.0/(ahora-muestra))+" kb/s");
+            muestra=ahora;anteriores=bytes;
+            var saltos=(long?)emision.Element("outputSkippedFrames");
+            if(Ver("perdidos")&&saltos.HasValue)items.Add(saltos.Value+" omitidos");
+        }else anteriores=-1;
+        info=string.Join("   ·   ",items);
+    }
+
     void Notificar(){
+        Avisos();
         informar(mute,mute==null?"Fuente no disponible":mute.Value?"Silenciado":"Sin silenciar",rec,live);
     }
     static string Salida(XElement datos,bool grabacion){
@@ -109,8 +164,8 @@ sealed class Obs : IDisposable {
         var d=msg.Element("d");var datos=d.Element("eventData");
         if(datos==null)return;
         string tipo=(string)d.Element("eventType");
-        if(tipo=="RecordStateChanged")rec=Salida(datos,true);
-        else if(tipo=="StreamStateChanged")live=Salida(datos,false);
+        if(tipo=="RecordStateChanged")Grabacion(datos);
+        else if(tipo=="StreamStateChanged"){live=Salida(datos,false);if(live!="on")info="";}
         else if(tipo=="InputNameChanged" && (string)datos.Element("oldInputName")==nombre)mute=null;
         else if((string)datos.Element("inputName")!=nombre)return;
         else if(tipo=="InputMuteStateChanged")mute=(bool?)datos.Element("inputMuted");
@@ -130,21 +185,25 @@ sealed class Obs : IDisposable {
             return audio;
         }
     }
-    public static async Task Vigilar(int puerto,string clave,string nombre,Action<bool?,string,string,string> informar,CancellationToken ct){
+    public static async Task Vigilar(int puerto,string clave,string nombre,Action<bool?,string,string,string> informar,CancellationToken ct,string extras="",Action<string> detalle=null){
         while(!ct.IsCancellationRequested){
             try{
                 using(var obs=new Obs()){
                     await obs.Abrir(puerto,clave,true,ct);
                     obs.informar=informar;
+                    if(!string.IsNullOrEmpty(extras)){obs.campos=extras.Split(',');obs.detalle=detalle;}
                     Task<XElement> lectura=null;
                     while(!ct.IsCancellationRequested){
                         var respuesta=await obs.Pedir("GetInputMute",nombre,ct,lectura);
                         obs.mute=respuesta==null?null:(bool?)respuesta.Element("inputMuted");
-                        obs.rec=Salida(await obs.Pedir("GetRecordStatus",nombre,ct),true);
-                        obs.live=Salida(await obs.Pedir("GetStreamStatus",nombre,ct),false);
+                        var grabacion=await obs.Pedir("GetRecordStatus",nombre,ct);
+                        obs.Grabacion(grabacion);
+                        var emision=await obs.Pedir("GetStreamStatus",nombre,ct);
+                        obs.live=Salida(emision,false);
+                        if(obs.detalle!=null)await obs.Resumen(grabacion,emision,nombre,ct);
                         obs.Notificar();
                         // Mantener una única lectura activa y comprobar periódicamente la conexión.
-                        var pausa=Task.Delay(10000,ct);
+                        var pausa=Task.Delay(obs.detalle==null?10000:2000,ct);
                         lectura=obs.Leer(ct);
                         while(await Task.WhenAny(pausa,lectura)==lectura){
                             obs.Evento(await lectura,nombre);

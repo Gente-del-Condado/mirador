@@ -1,3 +1,39 @@
+# Pruebas de Mirador 2.0
+
+## Windows 11 por RDP
+
+En una segunda prueba se alternaron dos procesos con ventanas sin bordes maximizadas. Mirador activó los perfiles 2, 4 y 2, mantuvo el foco en el proceso esperado y ambas ventanas conservaron la propiedad TopMost. En cada caso se seleccionó después el perfil 3 por código y se mantuvo mientras seguía activa la misma aplicación. La prueba no inyectó pulsaciones.
+
+El comprobador abrió el ejecutable de distribución con un registro temporal. Recorrió las ocho secciones del panel, activó la disposición vertical, guardó, validó un JSON de Linux, exportó un perfil y pasó por los cinco perfiles. Los mensajes de prueba utilizaron imágenes reales de Twitch, 7TV, BTTV y FFZ. Se comprobó el GIF de Twitch, la insignia de suscripción del canal, el borrado, diez lecturas de disco con HTTP cerrado y una ráfaga de 180 mensajes. El resultado está en `Pruebas/Informe-2.0-VM.txt`.
+
+## Linux
+
+Con el paquete extraído se importó el JSON generado en Windows. Se probaron las ocho secciones, los límites del formato, la exclusión de secretos, la prioridad de los cambios manuales, los tamaños y el servicio tras un cierre forzado. En KWin 6 virtual una aplicación llamada fakegame activó el perfil 2 tanto en Wayland como en la prueba de X11 con XWayland y xprop. También se probaron arrastre, redimensionamiento y bloqueo. Las capturas de los cuatro GIF cambiaron y el control estático quedó fijo.
+
+La prueba de OBS avanzado usa un servidor WebSocket local simulado con escena de programa, duración, tasa de salida, fotogramas omitidos y dos avisos. No se inició un directo. La prueba del actualizador simuló una versión local antigua y verificó los dos paquetes públicos de v1.10.1 sin ejecutarlos. La prueba de publicación simula ambos servidores.
+
+## Repetición
+
+Tras compilar el servicio de Linux, ejecuta desde la raíz con Python 3.11 o posterior, PySide6 y websockets instalados.
+
+```sh
+export XDG_CONFIG_HOME=$(mktemp -d) XDG_CACHE_HOME=$(mktemp -d)
+export QT_QPA_PLATFORM=offscreen PYTHONPATH=$PWD/Linux
+python3 Pruebas/prueba2.py
+python3 Pruebas/obs_avanzado.py
+dotnet run --project Pruebas/Pruebas.csproj -c Release
+```
+
+Las pruebas de esta versión no midieron FPS en juegos comerciales, no usaron OBS real y no comprobaron detección automática en Windows.
+
+# Pruebas de Mirador 1.11
+
+En la VM de Windows 11 por RDP se comparó el temporizador del chat vacío durante 2,5 segundos. La versión 1.10.1 registró 53 activaciones y la 1.11 registró 0. En la primera ejecución apareció la insignia genérica de suscriptor. Tras añadir reintentos, la segunda recibió los dos catálogos y mostró la insignia de 12 meses. Se probaron mensajes sintéticos con imágenes reales, moderación, animación, pausa, reanudación, una ráfaga de 180 mensajes y caducidad. Con el cliente HTTP de imágenes cerrado, las diez lecturas desde disco funcionaron. El informe está en `Pruebas/Informe-1.11-VM.txt`.
+
+En Linux, con Qt en modo offscreen, se midió el tiempo de CPU de 100 capturas del chat de 630 × 550 con diez filas y Kappa. La mediana de cinco tandas pasó de 797,7 a 624,0 ms con la misma imagen final. Es una medición de redibujado, sin juego ni captura de OBS. Se comprobaron los GIF de Twitch, 7TV, BTTV y FFZ, los perfiles y el movimiento en KWin Wayland virtual, el reinicio del servicio y la integración con un simulador de OBS. Las pruebas de Twitch incluyen una conexión IRC pública de solo lectura y respuestas simuladas de Helix.
+
+Para reproducir las pruebas de disco y red simulada ejecuta `dotnet run --project Pruebas/Pruebas.csproj -c Release`. Con el servicio compilado puedes probar el reinicio con `XDG_CONFIG_HOME=$(mktemp -d) XDG_CACHE_HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen PYTHONPATH=$PWD/Linux python3 Pruebas/estabilidad.py`.
+
 # Pruebas de Mirador 1.10
 
 ## Indicadores de OBS

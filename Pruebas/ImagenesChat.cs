@@ -10,12 +10,17 @@ class ImagenesChat:HttpMessageHandler {
     readonly TaskCompletionSource<bool> listo=new TaskCompletionSource<bool>();
     public int externas;
     public bool filtrado;
+    public bool falloTemporal;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct){
         if(req.RequestUri.Host=="api.twitch.tv")return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         if(req.Headers.Authorization!=null || req.Headers.Contains("Client-Id"))filtrado=true;
         Interlocked.Increment(ref externas);
         await listo.Task.ConfigureAwait(false);
         var canal=req.RequestUri.Query=="?id=42";
+        if(canal&&falloTemporal){
+            falloTemporal=false;
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
         string raw=canal?@"[{""set_id"":""subscriber"",""versions"":[{""id"":""12"",""image_url_2x"":""https://static-cdn.jtvnw.net/badges/v1/973f6fec-ce47-4d47-9582-ece75f3c7296/2""}]}]":"[]";
         return new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(raw)};
     }
@@ -47,6 +52,10 @@ class ImagenesChat:HttpMessageHandler {
             Check(Emotes.Partes(ultimo)[2].id=="425618");
             Check(string.Join(",",cambios)=="mensaje 1,mensaje 2,quitar 2,actualizar 1,actualizar 1");
         }
+        var fallo=new ImagenesChat{falloTemporal=true};
+        fallo.listo.SetResult(true);
+        var mapa=new Twitch("",s=>{},fallo).Insignias("42",CancellationToken.None).GetAwaiter().GetResult();
+        Check(fallo.externas==3 && mapa.ContainsKey("subscriber/12"));
         Console.WriteLine("OK chat con carga tardía, insignias, emotes y moderación");
     }
 }

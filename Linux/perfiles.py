@@ -57,7 +57,7 @@ class Perfiles:
             self.refresh_profiles()
 
     def save_profile(self, settings):
-        for key in (*self.controls, "pos", "poschat", "color", "chat", "fuente"):
+        for key in (*self.controls, *self.style_values, "pos", "poschat", "color", "chat", "fuente"):
             self.cfg.setValue(f"perfiles/{self.slot}/{key}", settings[key])
         self.cfg.setValue("perfil", self.slot)
         self.cfg.sync()
@@ -80,6 +80,7 @@ class Perfiles:
             for k, control in self.controls.items():
                 with QSignalBlocker(control):
                     control.setValue(int(get(k)))
+            self.load_style(prefix)
             self.color = QColor(get("color"))
             source = get("fuente")
             if self.source.findText(source) < 0:

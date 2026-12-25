@@ -1,0 +1,14 @@
+Tamano|px|36|18|96
+X|x|32|-65535|65535
+Y|y|72|-65535|65535
+ChatX|cx|32|-65535|65535
+ChatY|cy|158|-65535|65535
+Chat|chat|0|0|1
+ChatPx|letra|21|12|48
+ChatTiempo|tiempo|60|0|3600
+ChatFondo|fondo|35|0|100
+ChatW|ancho|420|180|1920
+ChatH|alto|310|90|1440
+IntervaloSegundos|intervalo|30|5|3600
+ObsFuente|fuente|
+Color|color|#FFFFFF

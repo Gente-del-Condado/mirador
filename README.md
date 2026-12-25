@@ -2,6 +2,16 @@
 
 Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
+## Mirador 2.0
+
+El panel oscuro reúne General, Superposición, Chat, Twitch, OBS, Perfiles, Atajos y Diagnóstico. Los cambios visuales se previsualizan en el escritorio. Guarda y bloquea para dejar pasar los clics al juego.
+
+- **Superposición.** Elige orientación, ajuste a los bordes, iconos o texto, opacidad de cada indicador y si deben ocultarse las salidas inactivas.
+- **Chat.** Ajusta fuente, sombra, contorno, separación, opacidad y desvanecimiento. Los tamaños de emotes e insignias son independientes. Puedes resaltar menciones, mostrar a quién responde cada mensaje y cambiar los colores de moderadores, VIP y suscriptores.
+- **Perfiles.** Asigna nombres de aplicación a los cinco perfiles. La detección es opcional. Funciona con el proceso en Windows, la clase de ventana mediante `xprop` en X11 y un script de KWin 6 en KDE Wayland. Otros escritorios Wayland pueden requerir el cambio manual. Exporta el perfil guardado a JSON para importarlo en otro equipo. El archivo incluye la fuente de audio y los ajustes visuales. Excluye credenciales, reglas locales, canal y combinaciones de teclas.
+- **OBS.** Tras seleccionar una fuente puedes habilitar escena, duración de grabación y emisión, bitrate, fotogramas omitidos y avisos. Estos datos se consultan cada dos segundos. El aviso de interrupción se basa en los eventos de OBS y puede no distinguir una parada manual si falta el evento de transición.
+- **General.** El inicio con el sistema y las consultas de actualizaciones en GitHub son opcionales. Puedes descargar el paquete estable y verificar su SHA-256 sin ejecutarlo. La instalación es manual.
+
 ## Empezar
 
 En **Windows** cierra las versiones anteriores y abre `Mirador.exe`. En **Linux** descomprime el paquete y ejecuta `./Mirador`. En ambos sistemas escribe el canal y guarda. Abre los ajustes desde el icono violeta de la bandeja del sistema.
@@ -17,7 +27,7 @@ En **Windows** cierra las versiones anteriores y abre `Mirador.exe`. En **Linux*
 
 En Wayland puedes elegir el monitor del chat y del contador por separado. El micrófono acompaña al contador. Verde indica que la fuente está sin silenciar en OBS, rojo indica silencio y gris indica que falta información. El indicador no comprueba el interruptor físico del micrófono.
 
-Junto al micrófono, REC en rojo indica grabación y LIVE en verde indica emisión desde OBS. Pueden encenderse a la vez. Gris indica inactividad y un signo de interrogación indica que falta información. PAUSA en amarillo indica una grabación pausada. Los puntos suspensivos en amarillo indican una transición o reconexión. LIVE refleja la salida de OBS y no confirma que Twitch esté recibiendo el vídeo.
+Con los iconos compactos desactivados, REC en rojo indica grabación y LIVE en verde indica emisión desde OBS. Pueden encenderse a la vez. Gris indica inactividad y un signo de interrogación indica que falta información. PAUSA en amarillo indica una grabación pausada. Los puntos suspensivos en amarillo indican una transición o reconexión. LIVE refleja la salida de OBS y no confirma que Twitch esté recibiendo el vídeo.
 
 En OBS activa el servidor WebSocket 5 y busca la fuente desde Mirador. La conexión es local y de solo lectura. Para evitar que los espectadores vean la superposición, captura el juego o la ventana y comprueba la previsualización. El modo exclusivo de algunos juegos puede ocultar ventanas externas.
 
@@ -29,13 +39,13 @@ Elige **Perfiles** en el icono de la bandeja o usa el selector de Linux. Renombr
 
 Cada perfil incluye las posiciones, el color del contador, los tamaños de letra, la fuente de OBS, el intervalo de actualización y los ajustes del chat. El canal y las credenciales se comparten en el mismo equipo.
 
-Con las ventanas bloqueadas, usa **Ctrl + Mayús + 1** hasta **Ctrl + Mayús + 5**. En KDE activa los atajos desde Diagnóstico con `dbus-python` instalado. En otros escritorios de Linux asigna tus combinaciones al comando `/ruta/a/Mirador --perfil 1` cambiando el número. En Windows, el menú indica si otro programa ocupa un atajo.
+Con las ventanas bloqueadas, usa **Ctrl + Mayús + 1** hasta **Ctrl + Mayús + 5**. En KDE activa los atajos desde Atajos con `dbus-python` instalado. En otros escritorios de Linux asigna tus combinaciones al comando `/ruta/a/Mirador --perfil 1` cambiando el número. En Windows, el menú indica si otro programa ocupa un atajo.
 
-En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre **Diagnóstico → Configurar atajos** con los atajos globales activados. Pulsa en cada campo y teclea una combinación. Guarda los cinco juntos para poder intercambiarlos. Puedes quitar un atajo con Supr en Windows o con la X en KDE.
+En Windows abre **Perfiles → Configurar atajos** desde la bandeja. En KDE abre **Atajos → Configurar atajos** con los atajos globales activados. Pulsa en cada campo y teclea una combinación. Guarda los cinco juntos para poder intercambiarlos. Puedes quitar un atajo con Supr en Windows o con la X en KDE.
 
 ## Chat de Twitch
 
-Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Las imágenes de las insignias sustituyen las etiquetas al cargarse y conservan la antigüedad de la suscripción. Mirador usa Helix con sesión y consulta el catálogo público de IVR si falta la sesión o falla Helix. Las imágenes se mantienen en una caché de 256 entradas. Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
+Mirador usa las posiciones que Twitch marca en cada mensaje para los emotes animados y estáticos. Si la descarga falla se conserva el texto. Las etiquetas doradas muestran los roles simultáneos, por ejemplo `[MOD] [SUB 12m]`. Las imágenes de las insignias sustituyen las etiquetas al cargarse y conservan la antigüedad de la suscripción. Mirador usa Helix con sesión y consulta el catálogo público de IVR si falta la sesión o falla Helix. La caché mantiene hasta 256 imágenes en memoria. En disco conserva hasta 1024 archivos o 64 MiB durante 30 días. Comprueba su integridad al leerlos y descarta las entradas dañadas. Solo almacena imágenes y sus sumas de comprobación. Puedes vaciarla con Mirador cerrado siguiendo [LEEME.txt](LEEME.txt). Los GIF se reproducen mientras están visibles y se detienen cuando salen del chat.
 
 Además de Twitch, se consultan los catálogos globales y del canal de **7TV, BetterTTV y FrankerFaceZ**. Escribe el nombre exacto de cada emote, separado por espacios. Twitch tiene prioridad sobre los demás. Cuando hay coincidencias entre terceros, primero se buscan los del canal y luego los globales. Dentro de cada grupo el orden es 7TV, BTTV y FFZ.
 
@@ -66,11 +76,11 @@ Los binarios se generan en `dist/` y quedan fuera del historial de Git. No subas
 
 ## Publicar una versión
 
-Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la versión 1.11 ejecuta
+Sube primero el código a `main` en Forgejo. Crea una etiqueta nueva en ese commit y envíala de una en una. Por ejemplo, para la versión 2.0 ejecuta
 
 ```sh
-git tag -a v1.11 -m "Mirador 1.11"
-git push forgejo refs/tags/v1.11
+git tag -a v2.0 -m "Mirador 2.0"
+git push forgejo refs/tags/v2.0
 ```
 
 El espejo de Forgejo envía la etiqueta a GitHub. [GitHub Actions](https://github.com/Gente-del-Condado/mirador/actions/workflows/release.yml) usa ese commit para compilar ambos paquetes y ejecutar las pruebas. Acepta versiones como `v1.10`, `2.0.1` y `v2.0.1-rc.1`. Las versiones con sufijo se marcan como preliminares. La versión de la interfaz y de los paquetes se toma de la etiqueta.
@@ -79,4 +89,4 @@ El flujo comprueba que la etiqueta apunta al mismo commit en ambos servidores. P
 
 Las ejecuciones en `main` generan paquetes de prueba y consultan los permisos sin publicar. Para probar también la subida, selecciona `main` en **Run workflow**. Esta prueba manual sube los tres archivos a un borrador temporal en cada servidor, verifica los adjuntos y retira los borradores sin publicar ni crear etiquetas. Si seleccionas una etiqueta se intentará publicar esa versión.
 
-El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v1.10 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.
+El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v2.0 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.

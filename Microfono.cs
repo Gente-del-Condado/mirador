@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,7 +20,10 @@ partial class Mirador {
         catch(CryptographicException){}
         return "";
     }
+    string datosObs="",extrasObs="";
+    string Extras(){return string.Join(",",Obs.Campos.Where(Si));}
     void IniciarObs(){
+        extrasObs=Extras();datosObs="";
         if(escucha!=null)escucha.Cancel();
         fuente=(string)cfg.GetValue("ObsFuente","");
         silencio=null;rec=live="unknown";
@@ -35,11 +39,15 @@ partial class Mirador {
             if(ct.IsCancellationRequested || IsDisposed)return;
             estadoObs=estado;
             if(silencio!=mute || rec!=r || live!=l){silencio=mute;rec=r;live=l;Pintar();}
-        },null),ct));
+            if(r=="unknown"&&l=="unknown"&&datosObs!=""){datosObs="";Pintar();}
+        },null),ct,extrasObs,texto=>ui.Post(_=>{
+            if(ct.IsCancellationRequested||IsDisposed||texto==datosObs)return;
+            datosObs=texto;Pintar();
+        },null)));
     }
     void ConfigurarObs(){
         if(ajustesObs!=null){ajustesObs.Activate();return;}
-        var f=ajustesObs=new Form{Text="Mirador 1.9   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
+        var f=ajustesObs=new Form{Text="Mirador 2.0   ·   Micrófono de OBS",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,MinimizeBox=false,TopMost=true,Icon=tray.Icon,ClientSize=new Size(460,430),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
@@ -89,16 +97,35 @@ partial class Mirador {
         f.AutoScaleDimensions=new SizeF(96,96);f.AutoScaleMode=AutoScaleMode.Dpi;
         f.Show();
     }
+    int Unidades(string clave,string estado){
+        if(N(clave)==0 || (Si("activos")&&estado=="off"))return 0;
+        return Si("compacto")?1:2;
+    }
+    int Bloques(){return fuente==""?0:(N("micro")>0?1:0)+Unidades("grabacion",rec)+Unidades("directo",live);}
     void DibujarMicro(Graphics g,float x,float y){
-        var estado=g.Save();
-        g.TranslateTransform(x,y);g.ScaleTransform(pixels/32f,pixels/32f);
+        bool vertical=Si("vertical");
+        foreach(string clave in new[]{"micro","grabacion","directo"}){
+            string estadoSalida=clave=="grabacion"?rec:live;
+            int n=clave=="micro"?(N("micro")>0?1:0):Unidades(clave,estadoSalida);
+            if(n==0)continue;
+            var saved=g.Save();
+            g.TranslateTransform(x,y);g.ScaleTransform(pixels/32f,pixels/32f);
+            int alpha=Alfa(clave);
+            if(clave=="micro")Micro(g,alpha);
+            else EtiquetaObs(g,estadoSalida,clave=="grabacion",alpha,Si("compacto"));
+            g.Restore(saved);
+            if(vertical)y+=pixels;else x+=n*pixels;
+        }
+    }
+    void Micro(Graphics g,int alpha){
         Color color=silencio==null?Color.Silver:silencio.Value?Color.FromArgb(255,60,74):Color.FromArgb(43,238,128);
+        color=Color.FromArgb(alpha,color);
         using(var capsula=new GraphicsPath())
         using(var pie=new GraphicsPath()){
             capsula.AddArc(8,2,10,10,180,180);capsula.AddArc(8,9,10,10,0,180);capsula.CloseFigure();
             pie.AddArc(4,5,18,18,0,180);pie.StartFigure();pie.AddLine(13,23,13,28);
             pie.StartFigure();pie.AddLine(8,28,18,28);
-            using(var borde=new Pen(Color.Black,5.6f){StartCap=LineCap.Round,EndCap=LineCap.Round})
+            using(var borde=new Pen(Color.FromArgb(alpha,Color.Black),5.6f){StartCap=LineCap.Round,EndCap=LineCap.Round})
             using(var linea=new Pen(color,2.7f){StartCap=LineCap.Round,EndCap=LineCap.Round})
             using(var relleno=new SolidBrush(color)){
                 g.DrawPath(borde,pie);g.DrawPath(borde,capsula);g.FillPath(relleno,capsula);g.DrawPath(linea,pie);
@@ -106,26 +133,41 @@ partial class Mirador {
                 if(silencio==null){g.FillEllipse(Brushes.Black,11,6,4,4);g.FillEllipse(Brushes.Black,11,13,4,4);}
             }
         }
-        EtiquetaObs(g,32,rec,true);
-        EtiquetaObs(g,96,live,false);
-        g.Restore(estado);
     }
-    static void EtiquetaObs(Graphics g,int x,string estado,bool grabacion){
+    static void EtiquetaObs(Graphics g,string estado,bool grabacion,int alpha,bool compacto){
         string texto=grabacion?"REC":"LIVE";
         if(estado=="paused")texto="PAUSA";
         if(estado=="unknown")texto+="?";
         if(estado=="reconnecting" || estado=="changing")texto+="…";
         Color color=estado=="on"?(grabacion?Color.FromArgb(255,60,74):Color.FromArgb(43,238,128)):
             estado=="off" || estado=="unknown"?Color.Silver:Color.FromArgb(255,190,45);
+        color=Color.FromArgb(alpha,color);
+        if(compacto){
+            using(var borde=new Pen(Color.FromArgb(alpha,Color.Black),5))
+            using(var linea=new Pen(color,2.7f))
+            using(var b=new SolidBrush(color)){
+                if(estado=="paused"||estado=="unknown"||estado=="changing"||estado=="reconnecting"){
+                    using(var tipo=new Font("Segoe UI",18,FontStyle.Bold,GraphicsUnit.Pixel))
+                        g.DrawString(estado=="paused"?"Ⅱ":estado=="unknown"?"?":"…",tipo,b,5,3);
+                }else if(grabacion){
+                    g.DrawEllipse(borde,6,6,20,20);g.FillEllipse(b,6,6,20,20);
+                }else{
+                    foreach(var pen in new[]{borde,linea})foreach(int r in new[]{8,13})
+                        foreach(int ang in new[]{-45,135})g.DrawArc(pen,16-r,16-r,2*r,2*r,ang,90);
+                    g.FillEllipse(b,12,12,8,8);
+                }
+            }
+            return;
+        }
         using(var path=new GraphicsPath())
         using(var font=new FontFamily("Segoe UI"))
         using(var mat=new Matrix())
-        using(var borde=new Pen(Color.Black,3){LineJoin=LineJoin.Round})
+        using(var borde=new Pen(Color.FromArgb(alpha,Color.Black),3){LineJoin=LineJoin.Round})
         using(var tinta=new SolidBrush(color)){
             path.AddString(texto,font,(int)FontStyle.Bold,18,Point.Empty,StringFormat.GenericTypographic);
             var box=path.GetBounds();
             float escala=Math.Min(1f,58/box.Width);
-            mat.Translate(x+30,16);mat.Scale(escala,escala);
+            mat.Translate(30,16);mat.Scale(escala,escala);
             mat.Translate(-box.X-box.Width/2,-box.Y-box.Height/2);path.Transform(mat);
             g.DrawPath(borde,path);g.FillPath(tinta,path);
         }

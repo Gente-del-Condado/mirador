@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -7,7 +8,7 @@ partial class Mirador {
     const int TotalPerfiles=5;
     int perfil;
     readonly ToolStripMenuItem[] opciones=new ToolStripMenuItem[TotalPerfiles+1];
-    static readonly string[] visuales={"X","Y","Tamano","Color","Chat","ChatX","ChatY","ChatPx","ChatTiempo","ChatFondo","ChatW","ChatH","IntervaloSegundos","ObsFuente"};
+    static readonly string[] visuales=new string[]{"X","Y","Tamano","Color","Chat","ChatX","ChatY","ChatPx","ChatTiempo","ChatFondo","ChatW","ChatH","IntervaloSegundos","ObsFuente"}.Concat(Esquema().Select(a=>a[1])).ToArray();
     RegistryKey Perfil(int n){return cfg.CreateSubKey(@"Perfiles\"+n);}
     string NombrePerfil(int n){
         using(var p=Perfil(n))return (string)p.GetValue("Nombre","Perfil "+n);
@@ -145,10 +146,14 @@ partial class Mirador {
         }
         cfg.SetValue("Perfil",perfil=n);
         GuardarPerfil();
+        AplicarPerfil();
+    }
+    void AplicarPerfil(){
+        LeerEstilo();
         Location=new Point((int)cfg.GetValue("X",32),(int)cfg.GetValue("Y",72));
         pixels=(int)cfg.GetValue("Tamano",36);
         tinta=Color.FromArgb((int)cfg.GetValue("Color",Color.White.ToArgb()));
-        if(fuente!=(string)cfg.GetValue("ObsFuente",""))IniciarObs();
+        if(extrasObs!=Extras()||fuente!=(string)cfg.GetValue("ObsFuente",""))IniciarObs();
         int periodo=(int)cfg.GetValue("IntervaloSegundos",Predeterminado)*1000;
         if(intervaloMs!=periodo){intervaloMs=periodo;if(canal!="")Actualizar();}
         if((chat!=null)!=((int)cfg.GetValue("Chat",0)!=0))ArrancarChat();
