@@ -34,6 +34,41 @@ git switch diagnostico-rendimiento
 
 La suma original es `9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5deebe8fb`. El script informa también de la mediana del tiempo de CPU para 50 capturas en tres tandas.
 
+## Prototipo de Windows
+
+El nuevo código de `PanelChat.cs` guarda bajo demanda los fotogramas ya escalados de GIF visibles. Reserva espacio solo cuando cabe el ciclo entero, con un presupuesto de 8 MiB en píxeles y 1024 fotogramas por ventana. Las estructuras de GDI+ tienen un coste adicional. Si el ciclo no cabe, se usa el dibujo directo. Al salir del área visible, cambiar de tamaño o esconder el chat se liberan las imágenes que dejan de servir.
+
+En una actualización de animación se calcula la zona común de los emotes que avanzaron. El programa restaura el fondo y vuelve a dibujar también los que se solapan con ella. Si ocupa al menos media ventana se recompone toda la imagen. Se conserva la cadencia de la 2.3. El paso final por UpdateLayeredWindow sigue presentando la ventana. No se modifican los intervalos de Twitch ni los eventos de OBS.
+
+### Cómo repetir la comparación
+
+Compila desde la raíz con el SDK .NET 8. Usa una carpeta de prueba independiente en Windows 11 y copia dentro los dos ejecutables generados y los archivos de referencia.
+
+```sh
+dotnet build ci/Windows.csproj -c Release -p:Version=2.3.1
+dotnet build Pruebas/Windows/Medir.csproj -c Release
+```
+
+- `Mirador.exe` se genera en `ci/bin/Release/net48`.
+- `Medir.exe` se genera en `Pruebas/Windows/bin/Release/net48`.
+- `Anterior.exe` es el ejecutable extraído del [ZIP oficial de v2.3](https://github.com/Gente-del-Condado/mirador/releases/download/v2.3/Mirador-2.3-Windows.zip) y renombrado. Su SHA-256 es `b971d9f7e202d95e87fea077fdc4c54b92089514a306cbf3bbe8382a25f00870`.
+- `gif.dat` es el mismo GIF de 7TV que se indica en el apartado de Linux.
+
+Ejecuta `Medir.exe --informe` desde la carpeta de prueba con permiso de escritura. Usa un registro temporal y escribe RESULT.TXT. Para repetir, cambia de nombre el informe anterior. Sin el argumento, muestra los datos solo por consola. Los 30 GIF se reproducen en diez filas en una ventana de 630 × 550. El contador de cambios de fotograma corresponde a un GIF. La CPU corresponde al proceso del comprobador. Las ráfagas inyectan mensajes ya construidos y miden la inserción y un dibujo final. No incluyen tráfico de red.
+
+### Comparación adicional con Wine en Linux
+
+El comprobador de .NET Framework detectó que Wine podía unificar dos ensamblados de igual nombre. Se descartó la primera ejecución duplicada. Para probar en procesos independientes se usó `Medir.exe --individual --informe` en dos carpetas, cada una con su propio Mirador.exe y el mismo gif.dat. Comprobar siempre que el informe muestra 2.3.0.0 para el original y 2.3.1.0 para el prototipo.
+
+| Medición en Wine | v2.3 publicada | Prototipo |
+| --- | ---: | ---: |
+| CPU con 30 GIF, primera pasada de 5 s | 1080 ms | 560 ms |
+| CPU con 30 GIF, segunda pasada de 5 s | 1110 ms | 400 ms |
+| Cambios observados en un GIF | 76 y 84 | 93 y 95 |
+| Mediana de inserción de 10 000 mensajes | 128 ms | 131 ms |
+
+La media de CPU en animación pasó de 1095 a 480 ms, un 56,2 % menos en este ensayo. En ráfagas la diferencia fue de 3 ms en sentido desfavorable. Pasaron 50 cambios de ancho, limpieza y pausa al ocultar, seis comparaciones entre la imagen parcial y la completa del prototipo y el cierre. El archivo `Pruebas/Informe-Windows-Wine.txt` conserva los datos. No se pueden inferir de aquí los tiempos de Windows 11 ni el rendimiento de un juego.
+
 ## Medir en el PC del jugador
 
 1. Anotar sistema, GPU, juego, resolución, modo de pantalla, frecuencia de cada monitor, límite de FPS, escala de pantalla, escena de OBS, tamaño del chat, contorno, opacidad y cantidad aproximada de GIF.
@@ -49,9 +84,9 @@ La suma original es `9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5dee
 | Texto fijo | | | | | | | |
 | GIF | | | | | | | |
 
-## Próximos cambios por orden de evidencia
+## Comprobaciones pendientes
 
-- **Windows con GIF.** En PanelChat.cs, Fotograma copia el fondo completo y dibuja todos los sprites al cambiar uno. La prueba histórica de 2.3 en RDP consumió 953 ms de CPU en unos 5 s con 30 GIF. Instrumentar por separado Avanzar, Dibujar, Fotograma y UpdateLayeredWindow. Probar restaurar solo los rectángulos modificados y los sprites que los solapan. Forzar repintado completo en cambios de tamaño, texto, estilo, DPI, moderación y fundido. Comparar capturas para detectar estelas. Medir aparte el coste de presentar la ventana completa.
+- **Windows con GIF.** En la 2.3 original, Fotograma copiaba todo el fondo y dibujaba todos los sprites al cambiar uno. La prueba histórica de 2.3 en RDP consumió 953 ms de CPU en unos 5 s con 30 GIF. Instrumentar por separado Avanzar, Dibujar, Fotograma y UpdateLayeredWindow. Medir si agrupar áreas alejadas por fila aporta una mejora sobre el rectángulo común del prototipo. Forzar repintado completo en cambios de tamaño, texto, estilo, DPI, moderación y fundido. Comparar capturas para detectar estelas. Medir aparte el coste de presentar la ventana completa.
 - **Ráfagas de mensajes.** En Windows medir cuántas veces se rehace el diseño del texto y se ejecuta MeasureCharacterRanges. Reutilizar la composición de las filas que no han cambiado si el perfilador lo justifica. Mantener el orden, la caducidad y las actualizaciones tardías de insignias.
 - **Chat estático o vacío.** Medir la composición del escritorio y las comprobaciones periódicas de posición. Mirador.cs revisa las capas cada 250 ms y comparte esa revisión con la detección de juego. Linux/mirador.py intenta elevar las ventanas cada 350 ms sin LayerShell. Probar eventos con una comprobación de respaldo. Verificar foco y posición sobre juegos sin bordes.
 - **Validación.** Mantener la velocidad de los GIF, los atajos y el sondeo en segundo plano. Comparar medianas entre pasadas y revisar los peores fotogramas. Repetir una sesión larga con cambios de perfil, reconexión de OBS y moderación. No hay medición actual de una partida real ni validación de pantalla completa exclusiva.

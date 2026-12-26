@@ -1,0 +1,32 @@
+Ensayo de ejecutables Windows con Wine y KWin virtual en Linux
+wine-11.23 (Staging)
+b971d9f7e202d95e87fea077fdc4c54b92089514a306cbf3bbe8382a25f00870  Anterior.exe
+3e305afeb7f1d0e223f494a77624153ada2f9d1856799ff55f5f53aaed2a8f5c  Mirador.exe
+9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5deebe8fb  gif.dat
+INICIO Mirador
+BENCH 2.3.0.0 idle_ms3s 0
+BENCH 2.3.0.0 GIF 30 ms 5000 CPU_ms 1080 frame_changes 76
+BENCH 2.3.0.0 GIF 30 ms 5000 CPU_ms 1110 frame_changes 84
+OK fotogramas distintos en la superficie 63739
+OK 50 cambios de ancho
+OK pausa y limpieza
+BENCH 2.3.0.0 burst_ms 159 CPU_ms 150 retained 100
+BENCH 2.3.0.0 burst_ms 128 CPU_ms 120 retained 100
+BENCH 2.3.0.0 burst_ms 126 CPU_ms 120 retained 100
+OK cierre 2.3.0.0
+TODO OK
+FIN
+INICIO Mirador
+BENCH 2.3.1.0 idle_ms3s 0
+BENCH 2.3.1.0 GIF 30 ms 5000 CPU_ms 560 frame_changes 93
+BENCH 2.3.1.0 GIF 30 ms 5000 CPU_ms 400 frame_changes 95
+OK fotogramas distintos en la superficie 64067
+OK seis comparaciones de imagen parcial y completa
+OK 50 cambios de ancho
+OK pausa y limpieza
+BENCH 2.3.1.0 burst_ms 126 CPU_ms 120 retained 100
+BENCH 2.3.1.0 burst_ms 131 CPU_ms 130 retained 100
+BENCH 2.3.1.0 burst_ms 132 CPU_ms 140 retained 100
+OK cierre 2.3.1.0
+TODO OK
+FIN

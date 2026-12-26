@@ -119,7 +119,7 @@ class Test{
   }
  }
  [STAThread] static void Main(string[] args){
-  if(args.Length==1 && args[0]=="--informe"){
+  if(args.Contains("--informe")){
    informe=Path.Combine(src,"RESULT.TXT");
    using(File.Open(informe,FileMode.CreateNew,FileAccess.Write)){}
    log("INICIO Mirador");
@@ -135,7 +135,11 @@ class Test{
       k.SetValue("ChatPx",26);k.SetValue("ChatFondo",75);k.SetValue("ChatTiempo",0);
      }
      var a=Assembly.LoadFrom(src+"Mirador.exe");
-     await Bench(Assembly.LoadFile(src+"Anterior.exe"));
+     if(!args.Contains("--individual")){
+       var anterior=Assembly.LoadFile(src+"Anterior.exe");
+       if(anterior==a)throw new InvalidOperationException("El entorno unificó ambos ejecutables. Usa --individual en dos carpetas separadas.");
+       await Bench(anterior);
+     }
      await Bench(a);
      log("TODO OK");
     }catch(Exception error){log("ERROR "+error);Environment.ExitCode=1;}
