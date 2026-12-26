@@ -232,7 +232,18 @@ partial class Mirador {
             readonly System.IO.MemoryStream flujo;
             public readonly Image imagen;
             readonly int[] tiempos;
-            int paso;
+            int paso,seleccionado;
+            public int Paso {get{return paso;}}
+            public int Cantidad {get{return tiempos==null?1:tiempos.Length;}}
+            public Image Actual {
+                get{
+                    if(seleccionado!=paso){
+                        imagen.SelectActiveFrame(FrameDimension.Time,paso);
+                        seleccionado=paso;
+                    }
+                    return imagen;
+                }
+            }
             long siguiente;
             public Icono(byte[] bytes){
                 flujo=new System.IO.MemoryStream(bytes,false);
@@ -264,7 +275,6 @@ partial class Mirador {
                     paso=(paso+1)%tiempos.Length;
                     siguiente+=tiempos[paso];
                 }while(ahora>=siguiente);
-                imagen.SelectActiveFrame(System.Drawing.Imaging.FrameDimension.Time,paso);
                 return true;
             }
             public void Dispose(){if(imagen!=null)imagen.Dispose();flujo.Dispose();}
@@ -280,7 +290,7 @@ partial class Mirador {
         void ActualizarImagen(string id,byte[] bytes){
             if(IsDisposed)return;
             Icono anterior;
-            if(iconos.TryGetValue(id,out anterior)){visibles.Remove(anterior);anterior.Dispose();iconos.Remove(id);}
+            if(iconos.TryGetValue(id,out anterior)){sucio=true;visibles.Remove(anterior);anterior.Dispose();iconos.Remove(id);}
             if(bytes==null){sucio=true;return;}
             try{
                 iconos[id]=new Icono(bytes);
@@ -301,7 +311,55 @@ partial class Mirador {
         }
         // Mantener la tipografía y los elementos fijos entre fotogramas.
         // Siempre invalidar al cambiar de perfil, mensaje, tamaño o imagen.
-        struct Sprite {
+        // Reservar ciclos completos solo para GIF visibles. Se generan bajo demanda.
+        // Limitar tanto los píxeles como el número de objetos GDI+.
+        sealed class Ciclo : IDisposable {
+            public readonly Size tamano;
+            public readonly Bitmap[] cuadros;
+            public readonly long bytes;
+            public Ciclo(Size size,int n,long peso){
+                tamano=size;cuadros=new Bitmap[n];bytes=peso;
+            }
+            public Bitmap Obtener(Icono icono){
+                int indice=icono.Paso;
+                if(cuadros[indice]!=null)return cuadros[indice];
+                var bmp=new Bitmap(tamano.Width,tamano.Height,PixelFormat.Format32bppPArgb);
+                try{
+                    using(var g=Graphics.FromImage(bmp)){
+                        g.SmoothingMode=SmoothingMode.AntiAlias;
+                        g.DrawImage(icono.Actual,new Rectangle(Point.Empty,tamano));
+                    }
+                    return cuadros[indice]=bmp;
+                }catch{bmp.Dispose();throw;}
+            }
+            public void Dispose(){foreach(var b in cuadros)if(b!=null)b.Dispose();}
+        }
+        readonly Dictionary<Icono,Ciclo> ciclos=new Dictionary<Icono,Ciclo>();
+        void PrepararCiclos(){
+            long libres=8*1024*1024;
+            int cuadros=1024;
+            foreach(var icono in new List<Icono>(ciclos.Keys)){
+                var ciclo=ciclos[icono];
+                if(!sprites.Exists(s=>s.icono==icono && s.rect.Size==ciclo.tamano)){
+                    ciclo.Dispose();ciclos.Remove(icono);
+                }else{libres-=ciclo.bytes;cuadros-=ciclo.cuadros.Length;}
+            }
+            foreach(var sprite in sprites){
+                var size=sprite.rect.Size;
+                int n=sprite.icono.Cantidad;
+                long bytes=4L*size.Width*size.Height*n;
+                if(size.Width<=0||size.Height<=0)continue;
+                Ciclo ciclo;
+                if(!ciclos.TryGetValue(sprite.icono,out ciclo) && bytes<=libres && n<=cuadros){
+                    ciclos[sprite.icono]=ciclo=new Ciclo(size,n,bytes);
+                    libres-=bytes;cuadros-=n;
+                }
+                if(ciclo!=null && ciclo.tamano==size)sprite.ciclo=ciclo;
+            }
+        }
+        sealed class Sprite {
+            public Ciclo ciclo;
+            public int mostrado=-1;
             public Icono icono;
             public Rectangle rect;
         }
@@ -339,6 +397,8 @@ partial class Mirador {
             SoltarCompuesto();
             fondoFijo=null;
             sprites.Clear();visibles.Clear();
+            foreach(var ciclo in ciclos.Values)ciclo.Dispose();
+            ciclos.Clear();
         }
         void Dibujar(){
             sucio=false;
@@ -426,7 +486,7 @@ partial class Mirador {
                                 else if(alpha>=1)g.DrawImage(fotograma,destino);
                                 else using(var attr=new System.Drawing.Imaging.ImageAttributes()){
                                     attr.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix{Matrix33=alpha});
-                                    g.DrawImage(fotograma,destino,0,0,fotograma.Width,fotograma.Height,GraphicsUnit.Pixel,attr);
+                                    g.DrawImage(icono.Actual,destino,0,0,fotograma.Width,fotograma.Height,GraphicsUnit.Pixel,attr);
                                 }
                             }
                         }
@@ -440,19 +500,38 @@ partial class Mirador {
                     }
                 }
             }
-            Fotograma();
+            PrepararCiclos();
+            Componer(true);
         }
-        void Fotograma(){
+        void Fotograma(){Componer(false);}
+        void Componer(bool completo){
             if(fondoFijo==null||fondoFijo.Size!=Size){Dibujar();return;}
             Bitmap bmp=fondoFijo;
             if(sprites.Count>0){
-                if(compuesto==null)CrearCompuesto();
+                if(compuesto==null){CrearCompuesto();completo=true;}
+                Rectangle zona=Rectangle.Empty;
+                if(!completo){
+                    foreach(var sprite in sprites)if(sprite.mostrado!=sprite.icono.Paso){
+                        var r=Rectangle.Inflate(sprite.rect,2,2);
+                        zona=zona.IsEmpty?r:Rectangle.Union(zona,r);
+                    }
+                    zona.Intersect(new Rectangle(Point.Empty,Size));
+                    if(zona.Width<=0||zona.Height<=0)return;
+                    completo=(long)zona.Width*zona.Height>=(long)Width*Height/2;
+                }
                 using(var g=Graphics.FromImage(compuesto)){
                     g.CompositingMode=CompositingMode.SourceCopy;
+                    // Recortar también los GIF solapados para no duplicar su alfa.
+                    if(!completo)g.SetClip(zona);
                     g.DrawImageUnscaled(fondoFijo,0,0);
                     g.CompositingMode=CompositingMode.SourceOver;
                     g.SmoothingMode=SmoothingMode.AntiAlias;
-                    foreach(var sprite in sprites)g.DrawImage(sprite.icono.imagen,sprite.rect);
+                    foreach(var sprite in sprites){
+                        if(!completo && !zona.IntersectsWith(sprite.rect))continue;
+                        if(sprite.ciclo!=null)g.DrawImageUnscaled(sprite.ciclo.Obtener(sprite.icono),sprite.rect.Location);
+                        else g.DrawImage(sprite.icono.Actual,sprite.rect);
+                        sprite.mostrado=sprite.icono.Paso;
+                    }
                 }
                 bmp=compuesto;
             }else SoltarCompuesto();

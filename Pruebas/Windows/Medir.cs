@@ -18,7 +18,11 @@ class Test{
  static string src=AppDomain.CurrentDomain.BaseDirectory,key="Software\\MiradorTest"+Guid.NewGuid().ToString("N");
  static BindingFlags flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
  static object field(object o,string n){return o.GetType().GetField(n,flags).GetValue(o);}
- static void log(string s){Console.WriteLine(s);}
+ static string informe;
+ static void log(string s){
+    Console.WriteLine(s);
+    if(informe!=null)File.AppendAllText(informe,s+Environment.NewLine);
+ }
  static byte[] Picture(object overlay){
     using(var ms=new MemoryStream()){
         ((System.Drawing.Bitmap)field(overlay,"compuesto")).Save(ms,System.Drawing.Imaging.ImageFormat.Png);
@@ -62,21 +66,43 @@ class Test{
    int count=0,last=(int)field(icon,"paso");
    timer.Tick+=(o,e)=>{var next=(int)field(icon,"paso");if(last!=next){last=next;count++;}};
    var n=((IEnumerable)field(overlay,"visibles")).Cast<object>().Count();
-   var sw=Stopwatch.StartNew();
+   var sw=new Stopwatch();
+   // Dos pasadas con la misma mezcla de texto y GIF. La segunda mide en caliente.
+   for(int serie=0;serie<2;serie++){
+   count=0;sw.Restart();
    start=process.TotalProcessorTime;
    await Task.Delay(5000);
    log("BENCH "+ver+" GIF "+n+" ms "+sw.ElapsedMilliseconds+" CPU_ms "+(process.TotalProcessorTime-start).TotalMilliseconds+" frame_changes "+count);
-   if(ver.StartsWith("2.3")){
+   }
+   if(type.GetField("compuesto",flags)!=null){
     var before=Picture(overlay);
     await Task.Delay(350);
     if(before.SequenceEqual(Picture(overlay))||before.Length<5000)throw new Exception("DIB");
     log("OK fotogramas distintos en la superficie "+before.Length);
+    var componer=type.GetMethod("Componer",flags);
+    if(componer!=null){
+      var paso=icon.GetType().GetField("paso",flags);
+      for(int k=0;k<6;k++){
+        paso.SetValue(icon,k%2);
+        componer.Invoke(overlay,new object[]{false});
+        var parcial=Picture(overlay);
+        componer.Invoke(overlay,new object[]{true});
+        if(!parcial.SequenceEqual(Picture(overlay)))throw new Exception("Diferencia entre repintado parcial y completo");
+      }
+      log("OK seis comparaciones de imagen parcial y completa");
+    }
     for(int k=0;k<50;k++){
      overlay.Width=600+k;draw.Invoke(overlay,null);
     }
     overlay.Width=630;log("OK 50 cambios de ancho");
    }
    list.Clear();draw.Invoke(overlay,null);
+   if(type.GetField("ciclos",flags)!=null && ((IDictionary)field(overlay,"ciclos")).Count!=0)
+     throw new Exception("Quedan GIF invisibles en memoria");
+   overlay.Hide();await Task.Delay(150);
+   if(timer.Enabled)throw new Exception("Temporizador activo con el chat oculto");
+   overlay.Show();await Task.Delay(150);
+   log("OK pausa y limpieza");
    for(int round=0;round<3;round++){
     var items=Enumerable.Range(0,10000).Select(i=>row(i,false)).ToArray();
     sw.Restart();start=process.TotalProcessorTime;
@@ -92,7 +118,12 @@ class Test{
    if(n!=30||count==0)throw new Exception("fotogramas");
   }
  }
- [STAThread] static void Main(){
+ [STAThread] static void Main(string[] args){
+  if(args.Length==1 && args[0]=="--informe"){
+   informe=Path.Combine(src,"RESULT.TXT");
+   using(File.Open(informe,FileMode.CreateNew,FileAccess.Write)){}
+   log("INICIO Mirador");
+  }
   Application.EnableVisualStyles();
   using(var window=new Form{Text="Mirador · Prueba de rendimiento"}){
    window.Shown+=async (sender,e)=>{
@@ -106,11 +137,12 @@ class Test{
      var a=Assembly.LoadFrom(src+"Mirador.exe");
      await Bench(Assembly.LoadFile(src+"Anterior.exe"));
      await Bench(a);
-    }catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;}
+     log("TODO OK");
+    }catch(Exception error){log("ERROR "+error);Environment.ExitCode=1;}
     finally{
      RegOverridePredefKey(hk,IntPtr.Zero);
      if(root!=null){root.Dispose();Registry.CurrentUser.DeleteSubKeyTree(key,false);}
-     window.Close();
+     log("FIN");window.Close();
     }
    };
    Application.Run(window);

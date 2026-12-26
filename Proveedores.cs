@@ -154,9 +154,12 @@ sealed class Proveedores {
                 byte[] raw=await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                 await Task.Run(()=>{Importar(n,raw);Guardar(n,url);},token).ConfigureAwait(false);
             }
+            return;
         }catch(Exception){
-            if(!token.IsCancellationRequested)await Task.Run(()=>Recuperar(n,url,TimeSpan.FromDays(7))).ConfigureAwait(false);
+            if(token.IsCancellationRequested)return;
         }
+        // El compilador clásico de Windows no admite await dentro de catch.
+        await Task.Run(()=>Recuperar(n,url,TimeSpan.FromDays(7))).ConfigureAwait(false);
     }
     public void Importar(int n,byte[] raw){
         var res=new Dictionary<string,string>(StringComparer.Ordinal);
