@@ -287,9 +287,9 @@ class Overlay(QWidget):
                 height=ceil(doc.size().height())+4
                 width=self.width()-10
                 cost=ceil(width*ratio)*ceil(height*ratio)*4
-                key=(doc,ratio,self.edit,m.channel.text())
+                key=(doc,ratio,self.edit,m.channel.text(),p.opacity())
                 cached_layer=self.layers.get(key)
-                if cost<=budget and not fading and p.opacity()==1.0:
+                if cost<=budget and not fading:
                     budget-=cost
                     if cached_layer is None:
                         if doc.blockCount()==1 and doc.begin().text().replace("\ufffc","").isascii() and not self.highlighted(item,st):
@@ -302,13 +302,19 @@ class Overlay(QWidget):
                         if frames:layout.registerHandler(QTextFormat.ImageObject,handler)
                         with QPainter(image) as brush:
                             brush.setRenderHint(QPainter.Antialiasing)
+                            brush.setOpacity(p.opacity())
                             self.draw_row(brush,doc,item,st)
                         if frames:layout.unregisterHandler(QTextFormat.ImageObject,handler)
                         cached_layer=image,handler.sprites if handler else ()
                         if handler:handler.deleteLater()
                     layers[key]=cached_layer
                     image,sprites=cached_layer
+                    # El texto y el fondo de mención ya llevan el alfa del perfil.
+                    # Los GIF todavía se componen con la opacidad original.
+                    alpha=p.opacity()
+                    p.setOpacity(1.0)
                     p.drawImage(0,0,image)
+                    p.setOpacity(alpha)
                     for rect,icon in sprites:p.drawImage(rect,icon.movie.currentImage())
                 else:
                     for url,icon in frames.items():
