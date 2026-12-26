@@ -1,4 +1,6 @@
-Pruebas de Mirador 1.9
+Consulta PRUEBAS.md en la raíz para la versión 2.3.
+
+Notas históricas de las pruebas de Mirador 1.9
 
 Se han ejecutado en Linux las pruebas de Twitch con respuestas simuladas
 (Pruebas.cs), la temporización de consultas (Cadencia.cs), la conexión IRC

@@ -1,5 +1,7 @@
 # Mirador
 
+Si vas a continuar el desarrollo en otro equipo, empieza por [AGENTS.md](AGENTS.md) y [RENDIMIENTO.md](RENDIMIENTO.md).
+
 Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
 ## Mirador 2.3

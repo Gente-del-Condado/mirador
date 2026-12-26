@@ -1,0 +1,57 @@
+# Investigar los tirones al jugar con Mirador
+
+La versión publicada es 2.3. No se conoce todavía la causa en el equipo afectado. Antes de cambiar el motor de dibujo, averigua si el problema aparece al abrir Mirador, al recibir mensajes, al animar emotes, al cambiar de perfil o al activar OBS.
+
+## Medición nueva en Linux
+
+Con 30 GIF y contorno, bajar la opción **Opacidad del chat** al 80 % desactiva la caché de dibujo por fila de 2.3. La opción de fondo negro es independiente. En Linux puede probarse la opacidad del chat al 100 % y ajustar el fondo por separado. La ruta de dibujo de Windows es diferente.
+
+| Ajustes | 2.3 | Prototipo |
+| --- | ---: | ---: |
+| 100 %, contorno, sin GIF | 4,9 ms | 5,2 ms |
+| 100 %, contorno, 30 GIF | 87,9 ms | 83,1 ms |
+| 80 %, contorno, 30 GIF | 991,4 ms | 103,9 ms |
+| 80 %, sin contorno, 30 GIF | 166,6 ms | 79,6 ms |
+| 100 %, contorno, 30 GIF, repetición | 109,8 ms | 96,6 ms |
+
+Cada cifra es el tiempo de CPU de la interfaz Python durante tres segundos. Una sola ejecución por configuración, Qt 6.12.1 sin pantalla, 630 × 550, diez mensajes, 30 copias independientes del mismo GIF. La reducción del 89,5 % corresponde al caso del 80 % con contorno. El servicio .NET, la GPU, OBS y el juego quedan fuera de esta medición. No extrapolar a los FPS del juego.
+
+La rama experimental incluye la opacidad en la clave de la caché y la aplica al dibujar la parte fija. Compone los GIF por separado y mantiene la ruta anterior durante el desvanecimiento. Se comprobaron capturas a 10, 40, 80 y 100 % con una mención, sombra, contorno y GIF. Se observaron diferencias de rasterizado de hasta 33 niveles sobre 255 en componentes individuales. Revisar visualmente bordes, transparencias, superposición de emotes, escalado fraccionario, texto bidireccional y fundido antes de integrar. Pasaron las pruebas Linux de perfiles, gestos, preferencias, estabilidad y animaciones de los cuatro proveedores con Qt sin pantalla.
+
+Para repetir la prueba usa Bash en Linux. El GIF de referencia se descarga en un directorio temporal y no se distribuye con el proyecto. El script también admite otro GIF animado local.
+
+```sh
+sh Linux/compilar.sh
+muestra="$(mktemp -d)/SteerR.gif"
+curl -fL https://cdn.7tv.app/emote/01FHPDFPMG000DWASEV07BSCYM/1x.gif -o "$muestra"
+sha256sum "$muestra"
+git switch diagnostico-rendimiento
+python3 Pruebas/coste_chat.py "$muestra"
+git switch experimento/opacidad-linux
+python3 Pruebas/coste_chat.py "$muestra"
+git switch diagnostico-rendimiento
+```
+
+La suma original es `9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5deebe8fb`. El script informa también de la mediana del tiempo de CPU para 50 capturas en tres tandas.
+
+## Medir en el PC del jugador
+
+1. Anotar sistema, GPU, juego, resolución, modo de pantalla, frecuencia de cada monitor, límite de FPS, escala de pantalla, escena de OBS, tamaño del chat, contorno, opacidad y cantidad aproximada de GIF.
+2. Elegir una repetición o un recorrido fijo. Calentar el juego. Mantener el mismo límite de FPS y la misma escena de OBS. Alternar el orden de las pruebas, con tres pasadas de 60 segundos por caso.
+3. Probar Mirador cerrado desde la bandeja, solo indicadores con el chat desactivado, chat estático y chat con emotes animados. Comparar después chat pequeño y grande. En Linux comparar 100 % y 80 % de opacidad. Si es posible, repetir con la superposición en otro monitor.
+4. Registrar el tiempo entre fotogramas del juego, la mediana y los percentiles 95 y 99 en milisegundos. Un percentil 99 más alto indica peores pausas. Registrar también CPU del proceso de Mirador y del servicio, uso de GPU, memoria y fotogramas perdidos en OBS. Usar la herramienta de medición habitual del juego o del equipo.
+5. Si el problema aparece incluso con el chat apagado, aislar primero el contador y la composición de ventanas. Si aparece solo con chat animado, priorizar el dibujo. Si coincide con cambios de escena, comparar métricas opcionales de OBS activadas y desactivadas. Guardar los resultados sin secretos ni mensajes del chat.
+
+| Caso | FPS medios | P95 ms | P99 ms | CPU Mirador | GPU | OBS | Observaciones |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Cerrado | | | | | | | |
+| Indicadores | | | | | | | |
+| Texto fijo | | | | | | | |
+| GIF | | | | | | | |
+
+## Próximos cambios por orden de evidencia
+
+- **Windows con GIF.** En PanelChat.cs, Fotograma copia el fondo completo y dibuja todos los sprites al cambiar uno. La prueba histórica de 2.3 en RDP consumió 953 ms de CPU en unos 5 s con 30 GIF. Instrumentar por separado Avanzar, Dibujar, Fotograma y UpdateLayeredWindow. Probar restaurar solo los rectángulos modificados y los sprites que los solapan. Forzar repintado completo en cambios de tamaño, texto, estilo, DPI, moderación y fundido. Comparar capturas para detectar estelas. Medir aparte el coste de presentar la ventana completa.
+- **Ráfagas de mensajes.** En Windows medir cuántas veces se rehace el diseño del texto y se ejecuta MeasureCharacterRanges. Reutilizar la composición de las filas que no han cambiado si el perfilador lo justifica. Mantener el orden, la caducidad y las actualizaciones tardías de insignias.
+- **Chat estático o vacío.** Medir la composición del escritorio y las comprobaciones periódicas de posición. Mirador.cs revisa las capas cada 250 ms y comparte esa revisión con la detección de juego. Linux/mirador.py intenta elevar las ventanas cada 350 ms sin LayerShell. Probar eventos con una comprobación de respaldo. Verificar foco y posición sobre juegos sin bordes.
+- **Validación.** Mantener la velocidad de los GIF, los atajos y el sondeo en segundo plano. Comparar medianas entre pasadas y revisar los peores fotogramas. Repetir una sesión larga con cambios de perfil, reconexión de OBS y moderación. No hay medición actual de una partida real ni validación de pantalla completa exclusiva.
