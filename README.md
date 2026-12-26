@@ -4,6 +4,10 @@ Si vas a continuar el desarrollo en otro equipo, empieza por [AGENTS.md](AGENTS.
 
 Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
+## Cambios en desarrollo
+
+La rama principal incorpora el redibujado parcial de GIF en Windows y la caché de filas con opacidad parcial en Linux. [Resultados y método de prueba](RENDIMIENTO.md). Los paquetes de v2.3 corresponden a la versión anterior a estos cambios.
+
 ## Mirador 2.3
 
 El chat conserva el texto ya dibujado entre fotogramas y agrupa la llegada de mensajes. En Linux se mantienen las conexiones que no cambian al aplicar un perfil y la detección de aplicaciones usa eventos de KWin o X11. En Windows el chat animado reutiliza una superficie de dibujo. Consulta las [mediciones y pruebas frente a 2.0](PRUEBAS.md).

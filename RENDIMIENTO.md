@@ -2,7 +2,24 @@
 
 La versión publicada es 2.3. No se conoce todavía la causa en el equipo afectado. Antes de cambiar el motor de dibujo, averigua si el problema aparece al abrir Mirador, al recibir mensajes, al animar emotes, al cambiar de perfil o al activar OBS.
 
-## Medición nueva en Linux
+## Comparación en Windows 11 por RDP
+
+Se comparó el ejecutable descargado de la publicación v2.3 con el prototipo local 2.3.1. El número local identifica el ensamblado de prueba. No se ha publicado una versión 2.3.1. Se verificaron los SHA-256 de los dos ejecutables, el GIF y el comprobador en la unidad de la VM. El [informe de Windows 11](Pruebas/Informe-Windows-CPU-VM.txt) incluye los datos originales.
+
+| Medición | v2.3 publicada | Prototipo |
+| --- | ---: | ---: |
+| CPU en la primera pasada de unos 5 s con 30 GIF | 875 ms | 234,375 ms |
+| CPU en la segunda pasada | 1000 ms | 109,375 ms |
+| Media de CPU por pasada | 937,5 ms | 171,875 ms |
+| Cambios de fotograma en un GIF, primera y segunda pasada | 83 y 85 | 92 y 95 |
+| Mediana de tres ráfagas de 10 000 mensajes | 47 ms | 43 ms |
+| Filas retenidas tras cada ráfaga | 100 | 100 |
+
+La media del tiempo de CPU bajó un **81,7 %** con 30 GIF. La VM registró 0 ms medibles en tres segundos de reposo en ambas versiones. Las seis comparaciones entre el dibujo parcial y el completo del prototipo fueron idénticas. Ambas versiones pasaron la prueba de 50 cambios de ancho, la pausa al ocultar el chat y el cierre. Se verificó la liberación de los ciclos de GIF del prototipo al vaciar el chat.
+
+El comprobador cargó primero v2.3 y después el prototipo en el mismo proceso. Cada pasada duró entre 5004 y 5013 ms. El calentamiento de la caché y el orden de las pruebas pueden influir. Solo se usó un GIF repetido, con diez filas y 30 instancias. La diferencia de 4 ms en la mediana de ráfagas es pequeña para tres muestras. El ensayo no mide los FPS del juego, la GPU ni una sesión de streaming. Para validar los tirones sigue el apartado de medición en el PC del jugador.
+
+## Medición en Linux
 
 Con 30 GIF y contorno, bajar la opción **Opacidad del chat** al 80 % desactiva la caché de dibujo por fila de 2.3. La opción de fondo negro es independiente. En Linux puede probarse la opacidad del chat al 100 % y ajustar el fondo por separado. La ruta de dibujo de Windows es diferente.
 
@@ -16,7 +33,7 @@ Con 30 GIF y contorno, bajar la opción **Opacidad del chat** al 80 % desactiva 
 
 Cada cifra es el tiempo de CPU de la interfaz Python durante tres segundos. Una sola ejecución por configuración, Qt 6.12.1 sin pantalla, 630 × 550, diez mensajes, 30 copias independientes del mismo GIF. La reducción del 89,5 % corresponde al caso del 80 % con contorno. El servicio .NET, la GPU, OBS y el juego quedan fuera de esta medición. No extrapolar a los FPS del juego.
 
-La rama experimental incluye la opacidad en la clave de la caché y la aplica al dibujar la parte fija. Compone los GIF por separado y mantiene la ruta anterior durante el desvanecimiento. Se comprobaron capturas a 10, 40, 80 y 100 % con una mención, sombra, contorno y GIF. Se observaron diferencias de rasterizado de hasta 33 niveles sobre 255 en componentes individuales. Revisar visualmente bordes, transparencias, superposición de emotes, escalado fraccionario, texto bidireccional y fundido antes de integrar. Pasaron las pruebas Linux de perfiles, gestos, preferencias, estabilidad y animaciones de los cuatro proveedores con Qt sin pantalla.
+La optimización integrada en main incluye la opacidad en la clave de la caché y la aplica al dibujar la parte fija. Compone los GIF por separado y mantiene la ruta anterior durante el desvanecimiento. Se comprobaron capturas a 10, 40, 80 y 100 % con una mención, sombra, contorno y GIF. Se observaron diferencias de rasterizado de hasta 33 niveles sobre 255 en componentes individuales. Revisar visualmente bordes, transparencias, superposición de emotes, escalado fraccionario, texto bidireccional y fundido antes de integrar. Pasaron las pruebas Linux de perfiles, gestos, preferencias, estabilidad y animaciones de los cuatro proveedores con Qt sin pantalla.
 
 Para repetir la prueba usa Bash en Linux. El GIF de referencia se descarga en un directorio temporal y no se distribuye con el proyecto. El script también admite otro GIF animado local.
 

@@ -1,3 +1,7 @@
+# Desarrollo posterior a v2.3
+
+Consulta el [análisis de CPU en Windows y Linux](RENDIMIENTO.md) y el [registro de la VM de Windows 11](Pruebas/Informe-Windows-CPU-VM.txt). Las cifras de la sección siguiente comparan versiones anteriores.
+
 # Pruebas de Mirador 2.3
 
 ## Comparación con la versión publicada 2.0

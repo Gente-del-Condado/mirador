@@ -1,0 +1,31 @@
+Windows 11 por RDP · Comparación del chat de Mirador
+SHA-256 de los archivos usados en la VM
+b971d9f7e202d95e87fea077fdc4c54b92089514a306cbf3bbe8382a25f00870  Anterior.exe
+3e305afeb7f1d0e223f494a77624153ada2f9d1856799ff55f5f53aaed2a8f5c  Mirador.exe
+c3f25e3c881b8593df2db864be7b45cb3cc80cdbe008a185c174b575ca2deb4a  Medir.exe
+9aa780952a8bb0dded8ce5783334dd2b10d64d937d33bca7018bf3b5deebe8fb  gif.dat
+
+INICIO Mirador
+BENCH 2.3.0.0 idle_ms3s 0
+BENCH 2.3.0.0 GIF 30 ms 5004 CPU_ms 875 frame_changes 83
+BENCH 2.3.0.0 GIF 30 ms 5005 CPU_ms 1000 frame_changes 85
+OK fotogramas distintos en la superficie 65147
+OK 50 cambios de ancho
+OK pausa y limpieza
+BENCH 2.3.0.0 burst_ms 47 CPU_ms 46,875 retained 100
+BENCH 2.3.0.0 burst_ms 47 CPU_ms 46,875 retained 100
+BENCH 2.3.0.0 burst_ms 47 CPU_ms 46,875 retained 100
+OK cierre 2.3.0.0
+BENCH 2.3.1.0 idle_ms3s 0
+BENCH 2.3.1.0 GIF 30 ms 5013 CPU_ms 234,375 frame_changes 92
+BENCH 2.3.1.0 GIF 30 ms 5012 CPU_ms 109,375 frame_changes 95
+OK fotogramas distintos en la superficie 64646
+OK seis comparaciones de imagen parcial y completa
+OK 50 cambios de ancho
+OK pausa y limpieza
+BENCH 2.3.1.0 burst_ms 47 CPU_ms 46,875 retained 100
+BENCH 2.3.1.0 burst_ms 43 CPU_ms 46,875 retained 100
+BENCH 2.3.1.0 burst_ms 41 CPU_ms 31,25 retained 100
+OK cierre 2.3.1.0
+TODO OK
+FIN
