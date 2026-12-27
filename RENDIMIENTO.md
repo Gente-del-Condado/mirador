@@ -1,5 +1,13 @@
 # Investigar los tirones al jugar con Mirador
 
+## Mirador 2.5
+
+Consulta la [comparación de 2.4 y 2.5 con Luanti, OBS y chat animado](PRUEBAS.md). La referencia es la versión 2.4 publicada. Para comparar, empieza con Calidad original y repite el mismo recorrido tras calentar el juego. Mantén iguales el límite de FPS, la captura, la resolución y el contenido del chat. Alterna versiones y comprueba la fluidez de las animaciones junto a los tiempos de fotograma.
+
+En Diagnóstico puedes tomar una muestra de tres segundos. En Linux se mide la interfaz por separado del servicio de red. La medición de OBS usa una petición de lectura. El modo Automático considera la carga del chat y no necesita leer datos del juego. Para reducir la frecuencia de dibujo de los emotes puedes elegir Competitivo o Ahorro en un perfil concreto.
+
+## Histórico de la 2.3 y la 2.4
+
 La versión publicada es 2.3. No se conoce todavía la causa en el equipo afectado. Antes de cambiar el motor de dibujo, averigua si el problema aparece al abrir Mirador, al recibir mensajes, al animar emotes, al cambiar de perfil o al activar OBS.
 
 ## Comparación en Windows 11 por RDP

@@ -2,7 +2,11 @@
 
 Responde y documenta en español. La persona que usa Mirador ha recibido un aviso de que el juego va lento. Se desconoce el juego, el sistema del afectado y su configuración. La prioridad es mejorar la fluidez sin perder funciones. Trabaja en local hasta que el usuario solicite expresamente publicar. El espejo de Forgejo replica las etiquetas en GitHub y una etiqueta de versión inicia una publicación automática.
 
-## Punto de partida
+## Trabajo local de la 2.5
+
+Consulta primero la sección de 2.5 en `PRUEBAS.md`. Compara con `git diff v2.4` y revisa también los archivos nuevos con `git status --short`. La prueba `Pruebas/modos.py` cubre perfiles antiguos, animaciones compartidas y diagnóstico en Linux. Las notas siguientes describen el trabajo anterior.
+
+## Punto de partida de la 2.3
 
 - Empieza por `RENDIMIENTO.md`, `README.md`, `LEEME.txt` y la sección de 2.3 en `PRUEBAS.md`. Las secciones antiguas describen versiones anteriores.
 - La referencia de rendimiento es `v2.3`, commit `45b8fc036af46232c1ee67c7d70d6147e4b74e92`. La rama de trabajo del ZIP es `main` e integra las optimizaciones de ambos sistemas. Compara con `git diff v2.3..main`. La rama `optimizacion-windows` conserva la prueba de Windows por separado. La rama `diagnostico-rendimiento` contiene la primera prueba de coste de dibujo en Linux y `experimento/opacidad-linux` conserva el prototipo original de Linux.

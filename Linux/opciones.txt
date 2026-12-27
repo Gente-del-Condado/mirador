@@ -6,6 +6,7 @@ Superposición|vertical|Indicadores en vertical|0|0|1
 Superposición|compacto|Iconos compactos|1|0|1
 Superposición|activos|Ocultar salidas inactivas|0|0|1
 Superposición|iman|Ajustar a los bordes|1|0|1
+Chat|rendimiento|Rendimiento del chat|0|0|4
 Chat|opacidad|Opacidad del chat (%)|100|10|100
 Chat|familia|Tipografía|Arial
 Chat|emote|Emoticonos (%)|100|50|160

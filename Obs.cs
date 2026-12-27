@@ -175,6 +175,31 @@ sealed class Obs : IDisposable {
         else return;
         Notificar();
     }
+    // Medición puntual. El tiempo de conexión y autenticación queda fuera.
+    public static async Task<string> Diagnostico(int puerto,string clave){
+        string disco="no disponible",latencia="desactivado";
+        try{
+            var ruta=DiscoImagenes.Ruta();
+            long bytes=0;
+            if(Directory.Exists(ruta))
+                foreach(var f in new DirectoryInfo(ruta).EnumerateFiles("*.img"))bytes+=f.Length;
+            disco=(bytes/1048576.0).ToString("F1")+" MiB";
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        if(puerto>0){
+            latencia="sin respuesta";
+            try{
+                using(var limite=new CancellationTokenSource(4500))
+                using(var obs=new Obs()){
+                    await obs.Abrir(puerto,clave,false,limite.Token);
+                    var t=System.Diagnostics.Stopwatch.StartNew();
+                    if(await obs.Pedir("GetVersion",null,limite.Token)!=null)
+                        latencia=t.Elapsed.TotalMilliseconds.ToString("F1")+" ms";
+                }
+            }catch(Exception){}
+        }
+        return "Caché en disco · "+disco+"   OBS · "+latencia;
+    }
+
     public static async Task<List<string>> Fuentes(int puerto,string clave,CancellationToken ct){
         using(var obs=new Obs()){
             await obs.Abrir(puerto,clave,false,ct);

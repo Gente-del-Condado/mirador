@@ -1,4 +1,5 @@
-import base64
+import base64, hashlib, weakref
+from PySide6.QtGui import QRegion
 from PySide6.QtCore import QBuffer,QIODevice
 from PySide6.QtGui import QMovie,QImage
 import os, sys, json, time, html, re, subprocess, shutil
@@ -33,15 +34,27 @@ def layer_factory():
     app.layerComponent=component
     return component.create()
 
+class Animacion:
+    """Una línea temporal por GIF y ventana, incluso con distintos IDs."""
+    def __init__(self,data,chat):
+        self.buffer=QBuffer()
+        self.buffer.setData(data)
+        self.buffer.open(QIODevice.ReadOnly)
+        self.movie=QMovie(self.buffer,b"gif")
+        self.movie.frameChanged.connect(chat.update_frame)
+
+
 class Icono:
     def __init__(self, data, chat):
         self.movie=None
         if data.startswith(b"GIF"):
-            self.buffer=QBuffer()
-            self.buffer.setData(data)
-            self.buffer.open(QIODevice.ReadOnly)
-            self.movie=QMovie(self.buffer,b"gif")
-            self.movie.frameChanged.connect(chat.update_frame)
+            key=hashlib.sha256(data).digest()
+            animation=chat.animations.get(key)
+            if animation is None:
+                animation=Animacion(data,chat)
+                chat.animations[key]=animation
+            self.animation=animation
+            self.movie=animation.movie
         else:
             self.image=QImage.fromData(data)
 
@@ -83,11 +96,19 @@ class Overlay(QWidget):
         super().__init__()
         self.main=parent
         self.playing=set()
+        self.animations=weakref.WeakValueDictionary()
+        self.rows=[]
+        self.motion=QRegion()
+        self.partial=False
+        self.paints=0
+        self.last_frame=0
+        self.cost_ms=0
         self.documents={}
         self.layers={}
         self.frame_timer=QTimer(self)
         self.frame_timer.setSingleShot(True)
-        self.frame_timer.timeout.connect(self.update)
+        self.frame_timer.timeout.connect(self.refresh_animation)
+        self.frame_timer.setTimerType(Qt.PreciseTimer)
         self.layer=None
         self.anchor=app.primaryScreen().availableGeometry().topLeft()
         self.chat=chat
@@ -177,14 +198,36 @@ class Overlay(QWidget):
         self.move(max(rect.left(),min(pos.x(),rect.right()+1-self.width())),
                   max(rect.top(),min(pos.y(),rect.bottom()+1-self.height())))
 
+    def frame_interval(self):
+        mode=self.main.style_values["rendimiento"]
+        if mode==1:
+            return 50 if self.cost_ms>=3 or len(self.playing)>=24 else 34 if len(self.playing)>=10 else 24
+        return (24,24,34,50,100)[mode]
+
     def update_frame(self, number):
-        if not self.frame_timer.isActive():self.frame_timer.start(24)
+        if self.isVisible() and not self.frame_timer.isActive():
+            delay=self.frame_interval()
+            # Agrupar señales cercanas sin retrasar los GIF lentos.
+            self.frame_timer.start(max(3,ceil(delay-1000*(time.monotonic()-self.last_frame))))
+
+    def refresh_animation(self):
+        if not self.isVisible():return
+        if not self.rows or self.motion.isEmpty():
+            self.update()
+            return
+        # Solo utilizar el plano anterior para el repintado síncrono del reloj.
+        # Una actualización de mensajes, estilo, DPI o geometría siempre lo reconstruye.
+        self.partial=True
+        try:self.repaint(self.motion)
+        finally:self.partial=False
 
     def hideEvent(self,event):
         for icon in self.playing:icon.pause()
         self.playing.clear()
         self.documents.clear()
         self.layers.clear()
+        self.rows.clear()
+        self.motion=QRegion()
         self.frame_timer.stop()
         super().hideEvent(event)
 
@@ -215,7 +258,28 @@ class Overlay(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         if self.edit:p.fillRect(self.rect(),QColor(70,40,130,165))
         if self.chat:
+            self.paints+=1
+            self.last_frame=time.monotonic()
             if not self.edit and m.messages:p.fillRect(self.rect(),QColor(0,0,0,int(m.bg.value()*2.55)))
+            if self.partial and self.rows:
+                # Qt recorta el pintado a los rectángulos animados. Restaurar el
+                # fondo de cada fila antes de dibujar el nuevo fotograma con alfa.
+                current={}
+                for y,image,sprites in self.rows:
+                    p.save()
+                    p.translate(7,y)
+                    p.setOpacity(1)
+                    p.drawImage(0,0,image)
+                    p.setOpacity(st["opacidad"]/100)
+                    for rect,movie in sprites:
+                        if movie not in current:current[movie]=movie.currentImage()
+                        p.drawImage(rect,current[movie])
+                    p.restore()
+                self.cost_ms=.85*self.cost_ms+150*(time.monotonic()-self.last_frame)
+                return
+            rows=[]
+            motion=QRegion()
+            reusable=not self.edit
             entries=m.messages
             if self.edit and not entries:entries=[dict(nombre="Mirador",roles="[MOD] [SUB] ",texto="Arrastra el chat a tu posición",color="#64efcd",respuesta="Invitado")]
             if self.edit:
@@ -305,25 +369,37 @@ class Overlay(QWidget):
                             brush.setOpacity(p.opacity())
                             self.draw_row(brush,doc,item,st)
                         if frames:layout.unregisterHandler(QTextFormat.ImageObject,handler)
-                        cached_layer=image,handler.sprites if handler else ()
+                        sprites=[(rect,icon.movie) for rect,icon in handler.sprites] if handler else []
+                        region=QRegion()
+                        for rect,_ in sprites:region|=rect.toAlignedRect().adjusted(-1,-1,1,1)
+                        cached_layer=image,sprites,region
                         if handler:handler.deleteLater()
                     layers[key]=cached_layer
-                    image,sprites=cached_layer
+                    image,sprites,region=cached_layer
                     # El texto y el fondo de mención ya llevan el alfa del perfil.
                     # Los GIF todavía se componen con la opacidad original.
                     alpha=p.opacity()
                     p.setOpacity(1.0)
                     p.drawImage(0,0,image)
                     p.setOpacity(alpha)
-                    for rect,icon in sprites:p.drawImage(rect,icon.movie.currentImage())
+                    rows.append((y,image,sprites))
+                    if sprites:motion|=region.translated(7,round(y))
+                    for rect,movie in sprites:p.drawImage(rect,movie.currentImage())
                 else:
+                    reusable=False
                     for url,icon in frames.items():
                         if icon.movie:doc.addResource(QTextDocument.ImageResource,url,icon.frame())
                     self.draw_row(p,doc,item,st)
                 p.restore()
                 y-=st["margen"]
                 if y<=0:break
-            for icon in self.playing-visible:icon.pause()
+            self.rows=rows if reusable else []
+            self.motion=motion
+            active={icon.movie for icon in visible if icon.movie}
+            for icon in self.playing-visible:
+                if icon.movie not in active:icon.pause()
+            for movie in active:
+                if movie.state()==QMovie.Paused:movie.setPaused(False)
             self.playing=visible
             self.documents=documents
             self.layers=layers
@@ -394,7 +470,7 @@ class Mirador(QWidget, Perfiles, Estudio):
     def __init__(self):
         super().__init__()
         self.cfg=QSettings("Mirador","Mirador")
-        self.setWindowTitle("Mirador 2.3")
+        self.setWindowTitle("Mirador 2.5")
         self.layerFactory=layer_factory()
         self.setMinimumWidth(435)
         self.setWindowIcon(QIcon(str(Path(__file__).with_name("Mirador.ico"))))
@@ -510,6 +586,15 @@ class Mirador(QWidget, Perfiles, Estudio):
         self.service_status.setWordWrap(True)
         self.service_status.setTextFormat(Qt.PlainText)
         d.addRow(self.service_status)
+        self.received=0
+        self.metrics=QLabel()
+        self.metrics.setWordWrap(True)
+        self.disk_stats=QLabel()
+        self.disk_stats.setWordWrap(True)
+        self.measure_button=button("Medir rendimiento durante 3 s",self.measure)
+        d.addRow(self.measure_button)
+        d.addRow(self.metrics)
+        d.addRow(self.disk_stats)
         self.events=[]
         self.event_log=QLabel()
         self.event_log.setTextFormat(Qt.PlainText)
@@ -750,6 +835,28 @@ class Mirador(QWidget, Perfiles, Estudio):
             if left>fade:left-=fade
             else:self.chat.update()
             self.timer.start(max(1,int(left*1000)+1))
+    def measure(self):
+        self.measure_button.setEnabled(False)
+        self.metrics.setText("Midiendo la interfaz…")
+        self.disk_stats.setText("")
+        port=self.port.value() if self.source.currentText() else 0
+        self.send(op="medir",puerto=str(port),clave=self.password.text() if port else "")
+        start=time.monotonic()
+        cpu=time.process_time()
+        count=self.received
+        paints=self.chat.paints
+        def finish():
+            elapsed=time.monotonic()-start
+            usage=100*(time.process_time()-cpu)/elapsed
+            rss=int(Path("/proc/self/statm").read_text().split()[1])*os.sysconf("SC_PAGE_SIZE")/1048576
+            gifs=[i.movie for i in self.chat.playing if i.movie]
+            self.metrics.setText(
+                f"Interfaz · CPU {usage:.1f} % de un núcleo · RAM {rss:.1f} MiB\n"
+                f"GIF visibles · {len(gifs)} identificadores · {len(set(gifs))} animaciones\n"
+                f"{(self.chat.paints-paints)/elapsed:.1f} repintados/s · {(self.received-count)/elapsed:.1f} mensajes/s")
+            self.measure_button.setEnabled(True)
+        QTimer.singleShot(3000,self,finish)
+
     def incident(self,message):
         # Solo frases fijas. El historial de sesión no incluye datos del chat ni claves.
         self.events=([time.strftime("%H:%M:%S")+"   "+message]+self.events)[:8]
@@ -757,14 +864,17 @@ class Mirador(QWidget, Perfiles, Estudio):
     def update_status(self):
         self.service_status.setText("Twitch · "+self.auth.text()+"\nChat · "+(self.chatstate.text() or "Desactivado")+"\nOBS · "+self.obs.text())
     def read(self,draining=False):
+        # Una notificación a Qt por lote. Mantener el orden de las acciones
+        # de moderación y el límite de historial aun en ráfagas largas.
+        proc=self.proc
+        received=0
+        changed=False
         deadline=time.monotonic()+.005
         for index_read in range(1024 if draining else 64):
             if index_read and not index_read%64 and time.monotonic()>=deadline:break
-            if not self.proc.canReadLine():
-                if self.isVisible():self.update_status()
-                return
+            if not proc.canReadLine():break
             try:
-                r=json.loads(bytes(self.proc.readLine()))
+                r=json.loads(bytes(proc.readLine()))
                 op=r["op"]
             except (ValueError,KeyError,TypeError):
                 continue
@@ -777,6 +887,7 @@ class Mirador(QWidget, Perfiles, Estudio):
                 if self.delay>1:self.status.setText("Servicio conectado.")
                 self.history=([time.strftime("%H:%M:%S")+"    "+self.number]+self.history)[:8]
                 self.log.setText(self.surface_info+"\n"+self.channel.text()+"\n"+r["detalle"]+"\n"+"\n".join(self.history))
+            elif op=="medicion":self.disk_stats.setText(r["texto"])
             elif op=="resultado":
                 self.result.setText(r["texto"])
                 self.status.setText(r["texto"])
@@ -811,12 +922,15 @@ class Mirador(QWidget, Perfiles, Estudio):
             elif op=="imagen":
                 if r["bytes"]:self.images[r["id"]]=Icono(base64.b64decode(r["bytes"]),self.chat)
                 else:self.images.pop(r["id"],None)
-                if not self.batch.isActive():self.batch.start(16)
+                changed=True
             elif op=="chat":
                 a=r["accion"]
                 if a=="mensaje":
-                    r["t"]=time.monotonic();self.messages.append(r)
-                    if len(self.messages)>100:del self.messages[:-100]
+                    received+=1
+                    messages=self.messages
+                    r["t"]=time.monotonic()
+                    messages.append(r)
+                    if len(messages)>100:del messages[:-100]
                 elif a=="actualizar":
                     for index,item in enumerate(self.messages):
                         if item["id"]==r["id"]:
@@ -827,8 +941,11 @@ class Mirador(QWidget, Perfiles, Estudio):
                 else:
                     if a.startswith("Desconectado"):self.incident("Se perdió la conexión del chat")
                     self.chatstate.setText(a)
-                if not self.batch.isActive():self.batch.start(16)
-        if self.proc.canReadLine():QTimer.singleShot(0,lambda:self.read(True))
+                changed=True
+        if received:self.received+=received
+        if changed and not self.batch.isActive():self.batch.start(16)
+        if proc.canReadLine():QTimer.singleShot(0,lambda:self.read(True))
+        elif self.isVisible():self.update_status()
 
 if __name__=="__main__":
     app=QApplication(sys.argv);app.setDesktopFileName("mirador");app.setApplicationName("mirador");app.setQuitOnLastWindowClosed(False)

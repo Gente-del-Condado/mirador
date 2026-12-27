@@ -1,6 +1,21 @@
-MIRADOR  |  Windows y Linux 2.3
+MIRADOR  |  Windows y Linux 2.5
 
-NOVEDADES Y PRIMEROS PASOS
+RENDIMIENTO DEL CHAT
+En Chat, elige el modo de este perfil y pulsa Guardar y bloquear.
+Calidad original conserva la fluidez habitual. Es la opción inicial y la
+que usan los perfiles antiguos. Automático adapta el refresco según la
+actividad y el coste de dibujar el chat. Equilibrado, Competitivo y Ahorro
+limitan las animaciones a unos 30, 20 o 10 repintados por segundo.
+Las imágenes siguen animadas. Las entradas nuevas y los cambios de estilo
+pueden provocar repintados adicionales. No se limitan los FPS del juego.
+
+Abre Diagnóstico y pulsa Medir rendimiento durante 3 s para consultar la
+CPU de la interfaz (100 % equivale a un núcleo), RAM, animaciones, mensajes
+y repintados por segundo. Verás también el tamaño de la caché en disco y
+la respuesta de OBS si hay una fuente configurada. La prueba es puntual
+y no graba, silencia ni emite. En Linux el servicio .NET es independiente.
+
+PRIMEROS PASOS
 Abre General, escribe el canal y elige Guardar y bloquear. En Superposición
 puedes alternar iconos y texto, cambiar la orientación, ajustar la opacidad
 de cada elemento y ocultar las salidas inactivas. El círculo representa

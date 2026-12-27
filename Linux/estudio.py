@@ -1,5 +1,5 @@
 from pathlib import Path
-from PySide6.QtWidgets import QCheckBox,QSpinBox,QLineEdit,QColorDialog,QPushButton
+from PySide6.QtWidgets import QComboBox,QCheckBox,QSpinBox,QLineEdit,QColorDialog,QPushButton
 from PySide6.QtGui import QColor
 from PySide6.QtCore import QSignalBlocker
 
@@ -25,6 +25,7 @@ class Estudio:
     def validate_profile(data):
         import re
         if data["formato"]!="mirador-2" or not isinstance(data["nombre"],str) or len(data["nombre"])>32:raise ValueError()
+        data.setdefault("rendimiento","0")  # Perfiles anteriores a 2.5
         for _,key,default,*bounds in BASE+[a[:2]+a[3:] for a in SCHEMA]:
             v=data[key]
             if not isinstance(v,str) or len(v)>200 or not v.isprintable() and v:raise ValueError()
@@ -89,7 +90,12 @@ class Estudio:
         self.style_controls={}
         for section,key,title,default,*bounds in SCHEMA:
             form=sections[section]
-            if bounds==["0","1"]:
+            if key=="rendimiento":
+                control=QComboBox()
+                control.addItems(["Calidad original","Automático","Equilibrado · 30 FPS","Competitivo · 20 FPS","Ahorro · 10 FPS"])
+                control.currentIndexChanged.connect(lambda v:self.style_changed("rendimiento",v))
+                form.addRow(title,control)
+            elif bounds==["0","1"]:
                 control=QCheckBox(title)
                 control.toggled.connect(lambda v,k=key:self.style_changed(k,int(v)))
                 form.addRow(control)
@@ -137,6 +143,7 @@ class Estudio:
             self.style_values[k]=value
             with QSignalBlocker(w):
                 if isinstance(w,QCheckBox):w.setChecked(bool(value))
+                elif isinstance(w,QComboBox):w.setCurrentIndex(value)
                 elif isinstance(w,QSpinBox):w.setValue(value)
                 elif isinstance(w,QLineEdit):w.setText(value)
                 else:self.paint_color(k)

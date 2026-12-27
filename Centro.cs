@@ -58,7 +58,14 @@ partial class Mirador {
         foreach(var a in esquema){
             string clave=a[1],titulo=a[2],valor=estilo[clave];
             var p=paginas[a[0]];
-            if(a.Length==6 && a[5]=="1"){
+            if(clave=="rendimiento"){
+                var modos=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
+                modos.Items.AddRange(new object[]{"Calidad original","Automático","Equilibrado · 30 FPS","Competitivo · 20 FPS","Ahorro · 10 FPS"});
+                modos.DropDownWidth=235;
+                modos.SelectedIndex=N(clave);
+                modos.SelectedIndexChanged+=(s,e)=>{estilo[clave]=modos.SelectedIndex.ToString();vista();};
+                Fila(p,titulo,modos);
+            }else if(a.Length==6 && a[5]=="1"){
                 var c=new CheckBox{Checked=valor=="1",Text=titulo,Width=380,Height=30};
                 c.CheckedChanged+=(s,e)=>{estilo[clave]=c.Checked?"1":"0";vista();};
                 p.Controls.Add(c);
@@ -133,6 +140,7 @@ partial class Mirador {
         return datos;
     }
     static void Validar(Dictionary<string,string> datos){
+        if(!datos.ContainsKey("rendimiento"))datos["rendimiento"]="0";
         if(datos["formato"]!="mirador-2"||datos["nombre"].Length>32)throw new InvalidDataException();
         foreach(var a in basicos.Concat(esquema.Select(e=>e.Where((x,i)=>i!=2).ToArray()))){
             string v=datos[a[1]];
@@ -205,7 +213,7 @@ partial class Mirador {
         if(ajustesChat!=null){ajustesChat.Activate();return;}
         var pos=Location;int px=pixels;Color old=tinta;
         editar=true;UpdateStyles();Cursor=Cursors.SizeAll;Pintar();
-        var f=ajustes=new Form{Text="Mirador 2.3   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
+        var f=ajustes=new Form{Text="Mirador 2.5   ·   "+NombrePerfil(perfil),Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(678,580),
             AutoScaleDimensions=new SizeF(96,96),AutoScaleMode=AutoScaleMode.Dpi,
             BackColor=fondoPanel,ForeColor=Color.White};
@@ -281,7 +289,33 @@ partial class Mirador {
         perf.Controls.Add(Boton("Importar JSON",()=>ArchivoPerfil(true)));
         var guardarJuegos=Juegos(perf);
         paginas["Atajos"].Controls.AddRange(new Control[]{Nota("Ctrl + Alt + F9    Configurar o bloquear\nCtrl + Alt + F10  Editar el chat",66),Boton("Configurar los cinco atajos",EditarAtajos)});
-        paginas["Diagnóstico"].Controls.AddRange(new Control[]{log,Boton("Historial de consultas",Diagnostico),Boton("Vaciar caché en disco",async()=>{
+        var medicion=Nota("CPU y memoria de Mirador. El muestreo solo se activa al pulsar.",106);
+        var medir=Boton("Medir rendimiento durante 3 s",()=>{});
+        medir.Click+=async(s,e)=>{
+            medir.Enabled=false;
+            medicion.Text="Midiendo la interfaz…";
+            try{
+                int puerto=fuente==""?0:(int)cfg.GetValue("ObsPuerto",4455);
+                string clave=puerto==0?"":ClaveObs();
+                var datos=System.Threading.Tasks.Task.Run(()=>Obs.Diagnostico(puerto,clave));
+                using(var proceso=System.Diagnostics.Process.GetCurrentProcess()){
+                    long dibujos=vista.repintados,entradas=vista.recibidos;
+                    var cpu=proceso.TotalProcessorTime;
+                    var muestra=System.Diagnostics.Stopwatch.StartNew();
+                    await System.Threading.Tasks.Task.Delay(3000);
+                    if(f.IsDisposed)return;
+                    proceso.Refresh();
+                    double t=muestra.Elapsed.TotalSeconds;
+                    string cifras=string.Format("CPU {0:F1} % de un núcleo · RAM {1:F1} MiB\nGIF visibles · {2} identificadores\n{3:F1} repintados/s · {4:F1} mensajes/s\n",
+                        (proceso.TotalProcessorTime-cpu).TotalSeconds*100/t,proceso.WorkingSet64/1048576.0,
+                        vista.Animados,(vista.repintados-dibujos)/t,(vista.recibidos-entradas)/t);
+                    string estado=await datos;
+                    if(!f.IsDisposed)medicion.Text=cifras+estado;
+                }
+            }catch(Exception){if(!f.IsDisposed)medicion.Text="Medición no disponible.";}
+            finally{if(!f.IsDisposed)medir.Enabled=true;}
+        };
+        paginas["Diagnóstico"].Controls.AddRange(new Control[]{medir,medicion,log,Boton("Historial de consultas",Diagnostico),Boton("Vaciar caché en disco",async()=>{
             try{resultado=await System.Threading.Tasks.Task.Run(()=>Emotes.Limpiar())+" imágenes borradas del disco.";}
             catch(Exception){resultado="No se pudo vaciar la caché.";}
             MessageBox.Show(resultado,"Mirador");

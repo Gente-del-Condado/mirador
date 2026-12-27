@@ -27,6 +27,25 @@ partial class Mirador : Form {
     }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr orden,int x,int y,int w,int alto,uint flags);
+    delegate void CambioFoco(IntPtr hook,uint evento,IntPtr ventana,int objeto,int hijo,uint hilo,uint tiempo);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint desde,uint hasta,IntPtr dll,CambioFoco callback,uint proceso,uint hilo,uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    CambioFoco foco;
+    IntPtr avisoFoco;
+    void VigilarFoco(){
+        // EVENT_SYSTEM_FOREGROUND fuera del proceso, en el hilo de la interfaz.
+        foco=delegate{
+            if(!Disposing && !IsDisposed && IsHandleCreated)RevisarCapas();
+        };
+        avisoFoco=SetWinEventHook(3,3,IntPtr.Zero,foco,0,0,0);
+        if(avisoFoco!=IntPtr.Zero)capas.Interval=1000;
+        capas.Tick+=(sender,args)=>RevisarCapas();
+        capas.Start();
+        Disposed+=delegate{
+            if(avisoFoco!=IntPtr.Zero)UnhookWinEvent(avisoFoco);
+            capas.Dispose();
+        };
+    }
     readonly Timer capas=new Timer{Interval=250};
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,int tipo);
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int Estilos(IntPtr h,int index);
@@ -120,13 +139,13 @@ partial class Mirador : Form {
             RegisterHotKey(Handle,1,0x4003,(uint)Keys.F9);
             AtajosPerfiles();
             RegisterHotKey(Handle,2,0x4003,(uint)Keys.F10);
-            capas.Tick+=(sender,args)=>RevisarCapas();capas.Start();
+            VigilarFoco();
             detectarJuegos=(int)cfg.GetValue("Automatico",0)==1;
             IniciarObs();ArrancarChat();
             if((int)cfg.GetValue("BuscarVersion",0)==1)Buscar((int)cfg.GetValue("BajarVersion",0)==1);
             if(canal=="") Configurar(); else Actualizar();
         };
-        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();capas.Dispose();for(int i=1;i<=TotalPerfiles;i++)UnregisterHotKey(Handle,10+i);UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
+        FormClosed+=(s,e)=>{if(lector!=null)lector.Cancel();if(ajustesChat!=null)ajustesChat.Close();if(chat!=null)chat.Close();if(escucha!=null)escucha.Cancel();if(ajustesObs!=null)ajustesObs.Close();mantenimiento.Dispose();if(conexion!=null)conexion.Close();if(sondeo!=null)sondeo.Cancel();capas.Stop();for(int i=1;i<=TotalPerfiles;i++)UnregisterHotKey(Handle,10+i);UnregisterHotKey(Handle,2);UnregisterHotKey(Handle,1);tray.Dispose();cfg.Dispose();};
         MouseDown+=(s,e)=>{if(editar && e.Button==MouseButtons.Left){inicio=e.Location;arrastre=true;Capture=true;}};
         MouseMove+=(s,e)=>{if(arrastre && editar)Location=new Point(Left+e.X-inicio.X,Top+e.Y-inicio.Y);};
         MouseUp+=(s,e)=>{AjustarBorde(this);arrastre=false;Capture=false;};
@@ -152,7 +171,7 @@ partial class Mirador : Form {
     int consultas;
     void Diagnostico(){
         if(panel!=null){panel.Activate();return;}
-        var f=panel=new Form{Text="Mirador 2.3 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
+        var f=panel=new Form{Text="Mirador 2.5 · Diagnóstico en directo",Font=new Font("Segoe UI",10),
             StartPosition=FormStartPosition.CenterScreen,TopMost=true,Icon=tray.Icon,ClientSize=new Size(490,524),
             BackColor=Color.FromArgb(26,24,36),ForeColor=Color.White};
         var resumen=new Label{Dock=DockStyle.Fill,Padding=new Padding(18),AutoEllipsis=true};

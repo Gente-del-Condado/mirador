@@ -20,6 +20,9 @@ class Servicio {
                 switch(a["op"]){
                     case "version":
                         _=Comprobar(a["descargar"]=="1");break;
+                    case "medir":
+                        _=Task.Run(async()=>Emitir(new{op="medicion",texto=await Obs.Diagnostico(int.Parse(a["puerto"]),a["clave"])}));
+                        break;
                     case "limpiar":
                         Emitir(new{op="resultado",texto=Emotes.Limpiar()+" imágenes borradas del disco."});break;
                     case "inicio":

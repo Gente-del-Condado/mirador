@@ -1,3 +1,40 @@
+# Pruebas de Mirador 2.5
+
+## Resultados con OBS grabando y el chat animado
+
+| Sistema | Versión | FPS medianos | FPS del 1 % más lento | Tiempo de CPU del chat por pasada, mediana | Fotogramas omitidos al renderizar / saltados al codificar en OBS |
+|---|---|---:|---:|---:|---:|
+| Linux | 2.4 | 240,95 | 124,38 | 624,3 ms | 0 / 0 |
+| Linux | 2.5 | 244,60 | 125,35 | 291,4 ms | 0 / 0 |
+| Windows 11 VM | 2.4 | 7,85 | 4,42 | 679,7 ms | 1 / 0 |
+| Windows 11 VM | 2.5 | 8,04 | 5,58 | 429,7 ms | 0 / 0 |
+
+En Linux la variación de FPS fue del 1,52 % y el tiempo de CPU del chat bajó un 53,3 %. En Windows 11 VM la variación de FPS fue del 2,51 % y el tiempo de CPU del chat bajó un 36,8 %.
+
+El ahorro de CPU es más claro que la diferencia en FPS. Los contadores son del proceso de la prueba de chat. El consumo total del equipo incluye el juego, la composición del escritorio y OBS. En Windows solo cinco intervalos por versión forman el 1 % más lento. La VM no representa una GPU física.
+
+En una serie previa de Linux se obtuvieron 238,91 y 243,87 FPS con un ahorro de CPU del 54,0 %. Después se agrupó la actualización del contador de mensajes por lote y se repitió la serie completa de Linux para la tabla. El juego usó mensajes ya cargados en ambas series.
+
+## Comparación 3D de 2.4 y 2.5
+
+La referencia es la distribución v2.4 descargada de GitHub. Se usaron los binarios locales de 2.5 con el ajuste predeterminado Calidad original. El objetivo es aislar el cambio de versión con las mismas animaciones. Esta prueba no mide el coste frente a jugar sin Mirador.
+
+En cada sistema se hizo una grabación continua en OBS Studio 33.0.3 a 960 × 600, 30 FPS, H.264 por x264. El cliente de Luanti 5.15.2 ejecutó Minetest Game con semilla fija 248826, cámara giratoria, terreno, sombras y vegetación en movimiento. Se usó una escena aislada en OBS. En Linux se capturó la ventana mediante FFmpeg y una entrada local en OBS, en Windows con captura de ventana. Linux usó la Radeon RX 550 bajo KWin y XWayland. La VM de Windows 11 por RDP tuvo cuatro CPU virtuales, 8 GiB y renderizado Mesa por software. Las dos pruebas se ejecutaron por separado.
+
+Se alternaron cuatro pasadas por versión en cada sistema. A corresponde a 2.4 y B a 2.5. Windows siguió el orden ABBA BAAB y Linux BAAB ABBA. Cada pasada incluyó doce intervalos de al menos un segundo. El chat de 630 × 550 dibujó diez filas con tres copias por fila del mismo GIF de 7TV, registradas con 30 identificadores. Se probaron las clases de dibujo de cada distribución con datos locales. La comparación no incluye descargas de emotes, un chat público en vivo ni todos los paneles. El contenido repetido favorece la reutilización. Los mensajes de una emisión real pueden ser más variados.
+
+El cliente de Luanti registró en microsegundos el tiempo entre actualizaciones. Para cada pasada se dividieron las actualizaciones entre el tiempo observado. La tabla principal muestra la mediana de las cuatro tasas. Para el 1 % bajo se agruparon los intervalos de una misma versión y sistema y se convirtió a FPS la duración media del 1 % más lento, redondeando el número de intervalos hacia arriba. La tasa mínima es la inversa del intervalo más largo. Estos valores corresponden al bucle del cliente, sin medir la latencia de pantalla. Los contadores de OBS proceden de las diferencias entre el inicio y final de cada ventana de medición.
+
+La CPU del proceso de chat se contabilizó durante la actividad de cada superposición, incluida la estabilización alrededor de la muestra. Los intervalos no duran exactamente lo mismo. La VM tiene resolución de contadores de CPU limitada y muy pocos fotogramas en la cola del 1 %. Las diferencias pequeñas pueden deberse al orden, la carga o la variabilidad del recorrido. No permiten predecir una cifra para otro juego.
+
+## Comprobaciones adicionales
+
+- **Linux**. Se validaron el lanzador, movimiento, tamaño, perfiles, atajos y detección de ventanas con X11 y KDE Wayland. Se probaron la recuperación del servicio, los perfiles antiguos, los cinco modos, el diagnóstico, la caducidad y 120 cambios de perfil. Se comprobaron imágenes animadas de Twitch, 7TV, BTTV y FFZ y una imagen estática de control.
+- **Carga de chat en Linux**. Con lotes de 10 000 mensajes, la mediana pasó de 134,51 a 127,35 ms. En otra prueba de cinco segundos, con GIF de contenido binario distinto para impedir la reutilización, la CPU de animación pasó de 159,12 a 139,67 ms.
+- **Windows 11 por RDP**. Se validaron las ocho secciones, dos juegos de prueba, superposición con foco en el juego, cinco atajos personalizados, prioridad manual, caché sin red, moderación, caducidad y animación de Twitch. En la prueba independiente de dibujo se hicieron 50 cambios de ancho y seis comparaciones entre el repintado parcial y completo, sin diferencias de píxeles. La primera ejecución del control de interfaz carecía del GIF en su subcarpeta para repetir la medición de CPU. La prueba independiente y el ensayo 3D sí disponían del GIF.
+- **Compatibilidad**. Se intercambiaron perfiles entre Linux y Windows. Se comprobó el contador con canales públicos mediante DecAPI en Linux y se simularon respuestas de Helix con variación de espectadores, cero y fin de directo. No se usó una cuenta personal de Twitch.
+- **OBS real en ambos sistemas**. Se comprobó el silencio de una fuente de audio de prueba, grabación, pausa, reanudación, parada y emisión RTMP local simultánea con grabación. Se verificó la decodificación de los vídeos. No se probó un micrófono físico, una emisión pública ni un juego en pantalla completa exclusiva.
+
 # Desarrollo posterior a v2.3
 
 Consulta el [análisis de CPU en Windows y Linux](RENDIMIENTO.md) y el [registro de la VM de Windows 11](Pruebas/Informe-Windows-CPU-VM.txt). Las cifras de la sección siguiente comparan versiones anteriores.

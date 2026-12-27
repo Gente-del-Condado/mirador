@@ -4,13 +4,23 @@ Si vas a continuar el desarrollo en otro equipo, empieza por [AGENTS.md](AGENTS.
 
 Superposición de Twitch y OBS para Windows 11 y Linux. El contador muestra espectadores simultáneos. El micrófono refleja el botón de silencio de una fuente de OBS. El chat público de Twitch funciona en una ventana independiente y admite emotes animados y estáticos.
 
-## Cambios en desarrollo
+## Mirador 2.5
 
-La rama principal incorpora el redibujado parcial de GIF en Windows y la caché de filas con opacidad parcial en Linux. [Resultados y método de prueba](RENDIMIENTO.md). Los paquetes de v2.3 corresponden a la versión anterior a estos cambios.
+En **Chat → Rendimiento del chat**, elige una política para cada perfil. Los perfiles de la 2.4 mantienen la calidad original al abrirlos o importarlos. Los límites son de refresco de animaciones. El juego, las consultas de espectadores y los avisos de OBS siguen su propia cadencia.
 
-## Mirador 2.3
+| Modo | Cuándo usarlo |
+|---|---|
+| Calidad original | Predeterminado. Conserva la reproducción normal de la plataforma. |
+| Automático | Adapta el refresco a la cantidad de animaciones visibles y al coste de dibujarlas. |
+| Equilibrado | Limita los repintados de animación a unos 30 por segundo. |
+| Competitivo | Limita los repintados de animación a unos 20 por segundo. |
+| Ahorro | Limita los repintados de animación a unos 10 por segundo. |
 
-El chat conserva el texto ya dibujado entre fotogramas y agrupa la llegada de mensajes. En Linux se mantienen las conexiones que no cambian al aplicar un perfil y la detección de aplicaciones usa eventos de KWin o X11. En Windows el chat animado reutiliza una superficie de dibujo. Consulta las [mediciones y pruebas frente a 2.0](PRUEBAS.md).
+Con **Diagnóstico → Medir rendimiento durante 3 s** puedes ver el tiempo de CPU expresado como porcentaje de un núcleo, memoria residente, actividad del chat, espacio de la caché en disco y tiempo de respuesta de OBS. La medición abarca el proceso de la interfaz con los ajustes abiertos. La consulta opcional a OBS mide una petición de lectura después de autenticar. Consulta los [resultados y el método de prueba](RENDIMIENTO.md).
+
+Se reutilizan los fotogramas escalados de GIF idénticos en Windows y se comparte su decodificación en Linux. Ambos clientes limitan el redibujado a las zonas animadas cuando el contenido está estable. Windows recibe eventos al cambiar de ventana y mantiene una comprobación periódica de respaldo.
+
+## Configuración
 
 El panel oscuro reúne General, Superposición, Chat, Twitch, OBS, Perfiles, Atajos y Diagnóstico. Los cambios visuales se previsualizan en el escritorio. Guarda y bloquea para dejar pasar los clics al juego.
 
@@ -97,4 +107,4 @@ El flujo comprueba que la etiqueta apunta al mismo commit en ambos servidores. P
 
 Las ejecuciones en `main` generan paquetes de prueba y consultan los permisos sin publicar. Para probar también la subida, selecciona `main` en **Run workflow**. Esta prueba manual sube los tres archivos a un borrador temporal en cada servidor, verifica los adjuntos y retira los borradores sin publicar ni crear etiquetas. Si seleccionas una etiqueta se intentará publicar esa versión.
 
-El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v2.3 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.
+El espejo debe incluir las etiquetas. GitHub Actions utiliza su token temporal y el secreto de repositorio `FORGEJO_TOKEN` con lectura y escritura de repositorio solo en `wolfbelmi88/mirador`. Limita el acceso de escritura y la creación de etiquetas a personas de confianza. Para probar la compilación local con Git, Python 3.10+, SDK .NET 8, zip y las herramientas GNU de Linux, ejecuta `python3 ci/build.py v2.5 dist/prueba` desde la raíz. La compilación usa los archivos del índice de Git.

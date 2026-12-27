@@ -108,6 +108,20 @@ partial class Mirador {
     sealed class PantallaChat:Form {
         public int letra,segundos,fondo;
         bool pendiente=true;
+        public long repintados,recibidos;
+        public int Animados{
+            get{int n=0;foreach(var i in visibles)if(i.Animado)n++;return n;}
+        }
+        double costeMs;
+        int IntervaloAnimacion(){
+            switch(app.N("rendimiento")){
+                case 1:return costeMs>=3 || sprites.Count>=24?50:34;
+                case 2:return 34;
+                case 3:return 50;
+                case 4:return 100;
+                default:return 33;
+            }
+        }
         public bool sucio{
             get{return pendiente;}
             set{
@@ -176,11 +190,15 @@ partial class Mirador {
                 long restante=(!editar && segundos>0 && mensajes.Count>0)
                     ?segundos*1000L-(long)(ahora-mensajes[0].Hora).TotalMilliseconds:long.MaxValue;
                 if(restante<=fade)pendiente=true;
+                long inicioPintura=reloj.ElapsedTicks;
                 if(pendiente)Dibujar();
                 else if(animar)Fotograma();
+                if(animar)costeMs=.85*costeMs+150.0*(reloj.ElapsedTicks-inicioPintura)/System.Diagnostics.Stopwatch.Frequency;
                 // Despertar solo para el siguiente fotograma o caducidad.
                 long espera=long.MaxValue;
                 foreach(var icono in visibles)espera=Math.Min(espera,icono.Espera(ms));
+                // La cadencia limita las animaciones, no los mensajes ni su caducidad.
+                if(espera!=long.MaxValue)espera=Math.Max(IntervaloAnimacion(),espera);
                 if(!editar && segundos>0 && mensajes.Count>0)
                     espera=Math.Min(espera,restante<=fade?50:restante-fade);
                 if(espera!=long.MaxValue){
@@ -218,7 +236,7 @@ partial class Mirador {
                     mensajes[fila]=m;
                 }else{
                     if(!String.IsNullOrEmpty(m.Id)&&fila>=0)return;
-                    mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
+                    recibidos++;mensajes.Add(m);if(mensajes.Count>100)mensajes.RemoveAt(0);
                 }
                 partes.Remove(m);
                 foreach(string id in m.Iconos)Descargar(id);
@@ -232,6 +250,7 @@ partial class Mirador {
             readonly System.IO.MemoryStream flujo;
             public readonly Image imagen;
             readonly int[] tiempos;
+            public readonly string huella;
             int paso,seleccionado;
             public int Paso {get{return paso;}}
             public int Cantidad {get{return tiempos==null?1:tiempos.Length;}}
@@ -252,6 +271,8 @@ partial class Mirador {
                     if(bytes[0]!=71)return;
                     int count=imagen.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time);
                     if(count<2)return;
+                    using(var sha=System.Security.Cryptography.SHA256.Create())
+                        huella=Convert.ToBase64String(sha.ComputeHash(bytes));
                     byte[] metadata=null;
                     try{metadata=imagen.GetPropertyItem(0x5100).Value;}catch(ArgumentException){}
                     tiempos=new int[count];
@@ -334,14 +355,22 @@ partial class Mirador {
             }
             public void Dispose(){foreach(var b in cuadros)if(b!=null)b.Dispose();}
         }
-        readonly Dictionary<Icono,Ciclo> ciclos=new Dictionary<Icono,Ciclo>();
+        // Contenido y dimensiones identifican los fotogramas escalados.
+        // Cada ID conserva su posición temporal, incluso si comparte los píxeles.
+        readonly Dictionary<string,Ciclo> ciclos=new Dictionary<string,Ciclo>();
         void PrepararCiclos(){
             long libres=8*1024*1024;
             int cuadros=1024;
-            foreach(var icono in new List<Icono>(ciclos.Keys)){
-                var ciclo=ciclos[icono];
-                if(!sprites.Exists(s=>s.icono==icono && s.rect.Size==ciclo.tamano)){
-                    ciclo.Dispose();ciclos.Remove(icono);
+            var usados=new HashSet<string>();
+            foreach(var sprite in sprites){
+                var size=sprite.rect.Size;
+                sprite.clave=sprite.icono.huella+":"+size.Width+"x"+size.Height;
+                usados.Add(sprite.clave);
+            }
+            foreach(var clave in new List<string>(ciclos.Keys)){
+                var ciclo=ciclos[clave];
+                if(!usados.Contains(clave)){
+                    ciclo.Dispose();ciclos.Remove(clave);
                 }else{libres-=ciclo.bytes;cuadros-=ciclo.cuadros.Length;}
             }
             foreach(var sprite in sprites){
@@ -350,14 +379,15 @@ partial class Mirador {
                 long bytes=4L*size.Width*size.Height*n;
                 if(size.Width<=0||size.Height<=0)continue;
                 Ciclo ciclo;
-                if(!ciclos.TryGetValue(sprite.icono,out ciclo) && bytes<=libres && n<=cuadros){
-                    ciclos[sprite.icono]=ciclo=new Ciclo(size,n,bytes);
+                if(!ciclos.TryGetValue(sprite.clave,out ciclo) && bytes<=libres && n<=cuadros){
+                    ciclos[sprite.clave]=ciclo=new Ciclo(size,n,bytes);
                     libres-=bytes;cuadros-=n;
                 }
-                if(ciclo!=null && ciclo.tamano==size)sprite.ciclo=ciclo;
+                sprite.ciclo=ciclo;
             }
         }
         sealed class Sprite {
+            public string clave;
             public Ciclo ciclo;
             public int mostrado=-1;
             public Icono icono;
@@ -374,7 +404,39 @@ partial class Mirador {
         [DllImport("gdi32.dll")]
         static extern IntPtr CreateDIBSection(IntPtr dc,ref Cabecera datos,uint uso,out IntPtr bits,IntPtr archivo,uint offset);
         Bitmap fondoFijo,compuesto;
-        IntPtr superficie;
+        IntPtr superficie,dcChat;
+        // Estructura nativa de UpdateLayeredWindowIndirect. Los punteros apuntan
+        // a una sola reserva de coordenadas, reutilizada hasta ocultar el chat.
+        [StructLayout(LayoutKind.Sequential)]
+        struct Actualizacion {
+            public int bytes;
+            public IntPtr destino,posicion,tamano,origen,punto;
+            public uint color;
+            public IntPtr mezcla;
+            public uint flags;
+            public IntPtr zona;
+        }
+        [DllImport("user32.dll",SetLastError=true)]
+        static extern bool UpdateLayeredWindowIndirect(IntPtr ventana,ref Actualizacion datos);
+        Actualizacion parcial;
+        bool PublicarZona(Point pos,Size size,Rectangle zona,byte alfa){
+            if(parcial.posicion==IntPtr.Zero){
+                var m=Marshal.AllocHGlobal(44);
+                parcial=new Actualizacion{bytes=Marshal.SizeOf(typeof(Actualizacion)),
+                    posicion=m,tamano=m+8,origen=dcChat,punto=m+16,mezcla=m+24,flags=2,zona=m+28};
+                Marshal.WriteInt64(parcial.punto,0);
+            }
+            Marshal.WriteInt32(parcial.posicion,0,pos.X);
+            Marshal.WriteInt32(parcial.posicion,4,pos.Y);
+            Marshal.WriteInt32(parcial.tamano,0,size.Width);
+            Marshal.WriteInt32(parcial.tamano,4,size.Height);
+            Marshal.WriteInt32(parcial.mezcla,0,(1<<24)|(alfa<<16));
+            Marshal.WriteInt32(parcial.zona,0,zona.Left);
+            Marshal.WriteInt32(parcial.zona,4,zona.Top);
+            Marshal.WriteInt32(parcial.zona,8,zona.Right);
+            Marshal.WriteInt32(parcial.zona,12,zona.Bottom);
+            return UpdateLayeredWindowIndirect(Handle,ref parcial);
+        }
         void CrearCompuesto(){
             var info=new Cabecera{largo=Marshal.SizeOf(typeof(Cabecera)),ancho=Width,alto=-Height,planos=1,bits=32};
             IntPtr datos;
@@ -393,6 +455,10 @@ partial class Mirador {
         }
         readonly List<Sprite> sprites=new List<Sprite>();
         void SoltarCapas(){
+            if(parcial.posicion!=IntPtr.Zero){
+                Marshal.FreeHGlobal(parcial.posicion);parcial=new Actualizacion();
+            }
+            if(dcChat!=IntPtr.Zero){DeleteDC(dcChat);dcChat=IntPtr.Zero;}
             if(fondoFijo!=null)fondoFijo.Dispose();
             SoltarCompuesto();
             fondoFijo=null;
@@ -506,10 +572,11 @@ partial class Mirador {
         void Fotograma(){Componer(false);}
         void Componer(bool completo){
             if(fondoFijo==null||fondoFijo.Size!=Size){Dibujar();return;}
+            repintados++;
+            Rectangle zona=Rectangle.Empty;
             Bitmap bmp=fondoFijo;
             if(sprites.Count>0){
                 if(compuesto==null){CrearCompuesto();completo=true;}
-                Rectangle zona=Rectangle.Empty;
                 if(!completo){
                     foreach(var sprite in sprites)if(sprite.mostrado!=sprite.icono.Paso){
                         var r=Rectangle.Inflate(sprite.rect,2,2);
@@ -537,15 +604,17 @@ partial class Mirador {
             }else SoltarCompuesto();
             Size size=Size;var area=Screen.FromPoint(Location).WorkingArea;
             var pos=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-size.Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-size.Height)));
-            var dc=CreateCompatibleDC(IntPtr.Zero);
-            try{
+            if(dcChat==IntPtr.Zero)dcChat=CreateCompatibleDC(IntPtr.Zero);
+            var dc=dcChat;
+            {
                 var img=superficie!=IntPtr.Zero?superficie:bmp.GetHbitmap(Color.FromArgb(0));
                 var old=SelectObject(dc,img);
                 try{
                     var zero=Point.Empty;var blend=new Blend{alpha=app.Alfa("opacidad"),format=1};
-                    UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
+                    if(completo || zona.IsEmpty || !PublicarZona(pos,size,zona,blend.alpha))
+                        UpdateLayeredWindow(Handle,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2);
                 }finally{SelectObject(dc,old);if(superficie==IntPtr.Zero)DeleteObject(img);}
-            }finally{DeleteDC(dc);}
+            }
         }
     }
 }
